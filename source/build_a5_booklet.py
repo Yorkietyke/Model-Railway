@@ -9,12 +9,14 @@ back to WeasyPrint. For the WeasyPrint path install:  pip install pillow weasypr
 
 # WeasyPrint has weaker CSS grid/flex support, so the layout below intentionally
 # uses block flow and floats for multi-column cards.
+import atexit
 import base64
 import io
 import os
 import pathlib
 import shutil
 import subprocess
+import tempfile
 try:
     from PIL import Image, ImageDraw, ImageFont
     HAS_PIL = True
@@ -23,7 +25,10 @@ except ImportError:
 
 SOURCE_DIR = pathlib.Path(__file__).resolve().parent
 COVER_IMG = SOURCE_DIR / "cover_oakworth.jpg"
-OUT_HTML = pathlib.Path("/tmp/opencode/model_railway_a5_booklet.html")
+_TMP_DIR = tempfile.TemporaryDirectory(prefix="modrail-booklet-")
+atexit.register(_TMP_DIR.cleanup)
+WORK_DIR = pathlib.Path(_TMP_DIR.name)
+OUT_HTML = WORK_DIR / "model_railway_a5_booklet.html"
 OUT_PDF = SOURCE_DIR.parent / "Model_Railway_Sim_A5_Booklet.pdf"
 
 
@@ -73,11 +78,10 @@ def paint_oakworth_sign(im):
 def build_flat_cover_uri(img_path: pathlib.Path) -> str:
     """Fix OAKWORTH sign, fit to A5 + 3mm bleed (154x216mm @ 300 DPI), and bake dark scrims."""
     if not HAS_PIL:
-        cached = pathlib.Path("/tmp/opencode/cover_flat-000.jpg")
+        cached = WORK_DIR / "cover_flat-000.jpg"
         if not cached.exists() and OUT_PDF.exists() and shutil.which("pdfimages"):
-            cached.parent.mkdir(parents=True, exist_ok=True)
             subprocess.run(
-                ["pdfimages", "-j", "-f", "1", "-l", "1", str(OUT_PDF), "/tmp/opencode/cover_flat"],
+                ["pdfimages", "-j", "-f", "1", "-l", "1", str(OUT_PDF), str(WORK_DIR / "cover_flat")],
                 check=False,
             )
         src = cached if cached.exists() else img_path
@@ -1336,11 +1340,11 @@ if not browser:
         browser = str(pw_hits[-1])
 
 if browser:
-    profile_dir = pathlib.Path("/tmp/opencode/chrome-profile")
+    profile_dir = WORK_DIR / "chrome-profile"
     profile_dir.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
-    env.setdefault("XDG_CONFIG_HOME", "/tmp/opencode")
-    env.setdefault("XDG_CACHE_HOME", "/tmp/opencode")
+    env["XDG_CONFIG_HOME"] = str(WORK_DIR)
+    env["XDG_CACHE_HOME"] = str(WORK_DIR)
     subprocess.run(
         [
             browser,

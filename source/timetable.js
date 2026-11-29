@@ -889,8 +889,12 @@ export class TimetableManager {
     const services = [];
     const diagrams = new Map();
     let n = 0;
-    for (const raw of data.services) {
-      if (!raw || !TIMETABLE_STATIONS[raw.from] || !TIMETABLE_STATIONS[raw.to]) continue;
+    for (const raw of data.services.slice(0, 200)) {
+      if (
+        !raw ||
+        !Object.hasOwn(TIMETABLE_STATIONS, raw.from) ||
+        !Object.hasOwn(TIMETABLE_STATIONS, raw.to)
+      ) continue;
       const from = TIMETABLE_STATIONS[raw.from];
       const to = TIMETABLE_STATIONS[raw.to];
       const stock = raw.stock || 'scotsman';

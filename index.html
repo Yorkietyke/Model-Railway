@@ -6375,8 +6375,12 @@ class TimetableManager {
     const services = [];
     const diagrams = new Map();
     let n = 0;
-    for (const raw of data.services) {
-      if (!raw || !TIMETABLE_STATIONS[raw.from] || !TIMETABLE_STATIONS[raw.to]) continue;
+    for (const raw of data.services.slice(0, 200)) {
+      if (
+        !raw ||
+        !Object.hasOwn(TIMETABLE_STATIONS, raw.from) ||
+        !Object.hasOwn(TIMETABLE_STATIONS, raw.to)
+      ) continue;
       const from = TIMETABLE_STATIONS[raw.from];
       const to = TIMETABLE_STATIONS[raw.to];
       const stock = raw.stock || 'scotsman';
@@ -9791,7 +9795,7 @@ if (importBtn && importFileInput) {
     reader.onload = () => {
       try {
         const data = JSON.parse(String(reader.result));
-        applyState(data);
+        if (!applySavedState(data)) throw new Error('Invalid save format');
         showToast('Imported layout state from JSON!');
       } catch (err) {
         showToast('Invalid save file');
@@ -9868,7 +9872,8 @@ function applySavedState(data) {
   }
 
   const restoreVeh = (vs) => {
-    const v = createVehicle(vs.kind, vs.label);
+    if (!vs || typeof vs.segId !== 'string' || !network.segments.has(vs.segId)) return null;
+    const v = createVehicle(String(vs.kind || 'wagon_plank'), String(vs.label || 'Vehicle').slice(0, 48));
     v.segId = vs.segId;
     v.dist = Number(vs.dist) || 0;
     v.segDir = vs.segDir === -1 ? -1 : 1;
@@ -9879,20 +9884,27 @@ function applySavedState(data) {
 
   data.trains.forEach((st, idx) => {
     const t = trainMgr.trains[idx];
-    if (!t || !Array.isArray(st.vehicles)) return;
+    if (!t || !st || !Array.isArray(st.vehicles)) return;
+    const restored = st.vehicles.slice(0, 12).map(restoreVeh).filter(Boolean);
+    if (!restored.length) return;
     t.throttle = Math.max(0, Math.min(100, Number(st.throttle) || 0));
     t.dir = [-1, 0, 1].includes(st.dir) ? st.dir : 0;
     t.speed = Number(st.speed) || 0;
     t.derailed = !!st.derailed;
-    t.derailReason = String(st.derailReason || '');
-    t.vehicles = st.vehicles.map(restoreVeh);
+    t.derailReason = String(st.derailReason || '').slice(0, 160);
+    t.vehicles = restored;
   });
 
   if (Array.isArray(data.looseConsists)) {
-    trainMgr.looseConsists = data.looseConsists.map(lc => ({
-      id: String(lc.id || 'loose'),
-      vehicles: (lc.vehicles || []).map(restoreVeh)
-    }));
+    trainMgr.looseConsists = data.looseConsists.slice(0, 24).map(lc => {
+      if (!lc || !Array.isArray(lc.vehicles)) return null;
+      const vehicles = lc.vehicles.slice(0, 12).map(restoreVeh).filter(Boolean);
+      if (!vehicles.length) return null;
+      return {
+        id: String(lc.id || 'loose').slice(0, 48),
+        vehicles
+      };
+    }).filter(Boolean);
   }
 
   if (typeof data.selectedTrainIdx === 'number' && trainMgr.trains[data.selectedTrainIdx]) {
