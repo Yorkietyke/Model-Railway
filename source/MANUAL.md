@@ -8,6 +8,8 @@
 
 Inspired by classic 1970s–1980s **OO-Gauge** model train sets, **Model Railway Simulator** models an expanded **5-circuit grand club plywood baseboard** (`148 × 84` world scale) set inside a bright **modern living room**—complete with oak hardwood flooring, a woven area rug, patterned wallpaper with white skirting boards, a picture window with curtains, a 3-seater sofa, accent armchairs, a bookshelf, a floor lamp, and an indoor plant.
 
+- **Play Online / Install as a Web App:** Open **https://yorkietyke.github.io/Model-Railway/** in any modern browser (desktop or iPad). On **iPad / iPhone (Safari)** tap **Share → Add to Home Screen**; on **Chrome / Edge** click the **Install** icon in the address bar to install it as a full-screen offline-capable app. You can also open **`Model_Railway_Sim.html`** directly from disk without an internet connection.
+
 ### Layout Zones (5 Circuits & 4 Stations)
 - **Inner Mainline Oval (Circuit 1 — Up Line):** Concentric inner loop passing through **Oakworth Main Station Platform 2**, with a **Platform 3** passing/bay loop (`P7`–`P8`).
 - **Outer Mainline Oval (Circuit 2 — Down Line):** Mainline loop passing through **Oakworth Main Station Platform 1**, linked to the Inner Loop via crossovers `P1`–`P6`.

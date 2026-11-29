@@ -214,7 +214,7 @@ BODY = """
 
   <h2>Quick Start &mdash; 60 Seconds</h2>
   <ol class="steps">
-    <li><b>Open</b> <i>Model_Railway_Sim.html</i> in Chrome, Edge, Firefox or Safari. Press <b>1</b> for the 3D Overview and <b>M</b> to enable sound.</li>
+    <li><b>Open</b> <b>https://yorkietyke.github.io/Model-Railway/</b> (or local <i>Model_Railway_Sim.html</i>) in Chrome, Edge, Firefox or Safari. On iPad/Chrome you can install it as an offline web app. Press <b>1</b> for Overview and <b>M</b> for sound.</li>
     <li><b>Choose a locomotive</b> &mdash; click it in the scene, pick a tab on the bottom controller, or press <b>Tab</b> / <b>[</b> / <b>]</b> to cycle.</li>
     <li><b>Set direction</b> to <b>FWD</b> (or <b>REV</b>), then raise the throttle with <b>W</b> or drag the dial. <b>S</b> lowers it; <b>Space</b> sounds the whistle/horn.</li>
     <li><b>Set the road</b> &mdash; click a turnout in 3D, or open the Signal Box (<b>B</b>) and click the point. Green = straight; amber = diverging.</li>

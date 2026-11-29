@@ -682,10 +682,12 @@ HTML = f"""<!DOCTYPE html>
   </ul>
 
   <div class="callout">
-    <div class="callout-title">Standalone Operation</div>
+    <div class="callout-title">Play Online, Install as Web App, or Run Offline</div>
     <p>
-      The simulator runs as a single self-contained HTML5 file in any modern
-      desktop browser&mdash;no installation or internet connection required.
+      Play directly at <strong>https://yorkietyke.github.io/Model-Railway/</strong>
+      on desktop or iPad (tap <strong>Share &rarr; Add to Home Screen</strong> in
+      Safari, or <strong>Install</strong> in Chrome/Edge for an offline web app),
+      or open the self-contained <strong>Model_Railway_Sim.html</strong> file from disk.
     </p>
   </div>
 

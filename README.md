@@ -4,7 +4,8 @@ A browser-based 3D model railway simulator set on a 5-circuit OO-gauge club layo
 
 ## Run it
 
-Open **`Model_Railway_Sim.html`** in a modern browser (Chrome, Edge, Firefox or Safari). It is a single self-contained file — no server, build step or install is required.
+- **Play online (GitHub Pages):** Open **https://yorkietyke.github.io/Model-Railway/** in Chrome, Edge, Firefox, or Safari (desktop or iPad) — or install it to your Home Screen / desktop as an offline-capable web app.
+- **Run offline from disk:** Open **`Model_Railway_Sim.html`** directly in any modern browser. It is a single self-contained file — no server, build step or install is required.
 
 ## What's inside
 

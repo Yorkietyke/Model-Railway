@@ -368,8 +368,8 @@ BODY = """
 </table>
 
 <div class="footer">
-  <span><b>Full manual:</b> Model_Railway_Sim_Manual.pdf</span>
-  <span><b>Display:</b> 1920&times;1080 recommended &bull; 1366&times;768 minimum</span>
+  <span><b>Play / Install Online:</b> https://yorkietyke.github.io/Model-Railway/</span>
+  <span><b>Manual:</b> Model_Railway_Sim_Manual.pdf</span>
   <span>Edition {edition}</span>
 </div>
 """
