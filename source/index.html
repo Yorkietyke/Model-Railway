@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Model Railway" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#1c1612" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+  <title>Model Railway Simulator — 12ft × 6ft OO-Gauge 3D Edition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=Playfair+Display:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <script src="three.min.js"></script>
+</head>
+<body class="lighting-day">
+  <div id="app">
+    <!-- Top Bar: Brand, 3D Viewpoint Angles, Atmosphere & Help -->
+    <header id="top-bar">
+      <div class="brand-cluster">
+        <div class="gauge-badge">OO 3D</div>
+        <div class="brand-titles">
+          <h1>Model Railway Simulator</h1>
+          <span class="subtitle">5-Circuit Grand OO-Gauge Layout • Left-Drag: Orbit • Right-Drag: Pan</span>
+        </div>
+      </div>
+
+      <div class="camera-presets" role="group" aria-label="3D Viewpoint Angles">
+        <button class="cam-btn active" data-cam="overview" title="3/4 Isometric Overview (1)">3D Overview</button>
+        <button class="cam-btn" data-cam="topdown" title="Overhead Plan View (2)">Top-Down</button>
+        <button class="cam-btn" data-cam="trackside" title="Low Eye-Level Trackside View (3)">Trackside</button>
+        <button class="cam-btn" data-cam="station" title="Main Central Station (4)">Station</button>
+        <button class="cam-btn" data-cam="yard" title="Goods Yard & Sidings (5)">Goods Yard</button>
+        <button class="cam-btn" data-cam="shed" title="Engine Shed & Turntable (6)">Shed</button>
+        <button class="cam-btn" data-cam="follow" title="3D Chase / Follow Cam (7)">Follow</button>
+        <button class="cam-btn" data-cam="cab" title="First-Person Driver's Cab View (8)">Driver's Cab</button>
+        <button class="cam-btn" data-cam="tour" title="Cinematic Auto-Tour Camera (9)">Auto-Tour</button>
+        <button class="cam-btn" data-cam="spotter" title="Trackside Spotter Tripod (V) — click layout to move">Spotter</button>
+      </div>
+
+      <div class="utility-controls">
+        <div class="zoom-group">
+          <button id="btn-zoom-out" class="icon-btn" title="Zoom Out (-)">−</button>
+          <span id="zoom-readout">100%</span>
+          <button id="btn-zoom-in" class="icon-btn" title="Zoom In (+)">+</button>
+        </div>
+        <button id="btn-lighting" class="pill-btn" title="Cycle 5 Weather & Time Modes (L)">
+          <span class="dot-indicator"></span>
+          <span id="lighting-label">Daylight</span>
+        </button>
+        <button id="btn-audio" class="pill-btn" title="Toggle Engine, Crossing & Tunnel Audio (M)">
+          <span id="audio-label">Audio: Off</span>
+        </button>
+        <button id="btn-atp" class="pill-btn" title="Toggle Automatic Train Protection (Stop at Red Signals)">ATP: Off</button>
+        <button id="btn-interlock" class="pill-btn" title="Signal Box Interlocking (Lock Points Under Trains)">Interlock: Off</button>
+        <button id="btn-overspeed" class="pill-btn" title="Toggle Curve/Crossover Overspeed Derailments">Speed Limit: Off</button>
+        <button id="btn-autodrive" class="pill-btn" title="Toggle AI Auto-Driver + Station Stops for Selected Loco">Auto-Drive</button>
+        <button id="btn-timetable" class="pill-btn" title="Run a booked timetable day with Signaller AI">Timetable</button>
+        <button id="btn-spot-tt" class="pill-btn" title="Auto-Spot Selected Loco onto Turntable Center">Spot TT</button>
+        <button id="btn-consist" class="pill-btn" title="Open Consist Builder (Add Coaches/Wagons)">Consist</button>
+        <button id="btn-missions" class="pill-btn" title="Dispatch Challenges & Scenarios">Missions</button>
+        <button id="btn-departures" class="pill-btn" title="Live Retro Station Departure Board & Timetable">Departures</button>
+        <button id="btn-pip" class="pill-btn" title="Toggle Picture-in-Picture Cab Camera (P)">PiP Cab</button>
+        <button id="btn-photo" class="pill-btn" title="Capture Postcard PNG Snapshot">Photo</button>
+        <button id="btn-quality" class="pill-btn" title="Toggle High / Eco Graphics Quality">GFX: High</button>
+        <button id="btn-save" class="pill-btn" title="Quick Save State">Save</button>
+        <button id="btn-load" class="pill-btn" title="Quick Load State">Load</button>
+        <button id="btn-export" class="pill-btn" title="Export Layout State (.json)">Export</button>
+        <button id="btn-import" class="pill-btn" title="Import Layout State (.json)">Import</button>
+        <input type="file" id="import-file-input" accept=".json,application/json" style="display:none" />
+        <button id="btn-minimap" class="pill-btn active" title="Toggle Signal Box Diagram (B)">Signal Box</button>
+        <button id="btn-cinema" class="icon-btn" title="Cinema Mode — hide all panels & go full-screen (F)">⛶</button>
+        <button id="btn-help" class="icon-btn" title="Controls & Operations Guide (?)">?</button>
+      </div>
+    </header>
+
+    <!-- Main 60fps 3D WebGL Viewport -->
+    <main id="viewport-container">
+      <canvas id="railway-canvas"></canvas>
+
+      <!-- Live Retro Station Departure Board -->
+      <aside id="departure-board" class="hidden">
+        <div class="dep-header">
+          <span>DEPARTURES &bull; <strong id="sim-clock">08:00</strong></span>
+          <button id="btn-close-dep" class="panel-expand-btn">✕</button>
+        </div>
+        <div id="dep-rows" class="dep-rows"></div>
+      </aside>
+
+      <!-- Timetable Service Mode Panel -->
+      <aside id="timetable-panel" class="hidden">
+        <div class="dep-header">
+          <span>TIMETABLE &bull; <strong id="tt-clock">08:00</strong></span>
+          <button id="btn-close-tt" class="panel-expand-btn">✕</button>
+        </div>
+        <div class="tt-meta">
+          <span id="tt-name">Saturday Morning</span>
+          <span id="tt-status" class="tt-status">No timetable loaded</span>
+        </div>
+        <div class="tt-controls">
+          <button id="btn-tt-start" class="route-btn">Start Day</button>
+          <button id="btn-tt-stop" class="route-btn" disabled>Stop</button>
+          <button id="btn-tt-pause" class="route-btn" disabled>Pause</button>
+          <button id="btn-tt-speed" class="route-btn" disabled>Speed 1×</button>
+          <button id="btn-tt-debrief" class="route-btn" disabled>Debrief</button>
+          <button id="btn-tt-edit" class="route-btn">Editor</button>
+        </div>
+        <div id="tt-rows" class="tt-rows"></div>
+      </aside>
+
+      <!-- Dispatch Missions Panel -->
+      <aside id="mission-panel" class="hidden">
+        <div class="dep-header">
+          <span>DISPATCH CHALLENGES</span>
+          <button id="btn-close-mission" class="panel-expand-btn">✕</button>
+        </div>
+        <div class="mission-list">
+          <div class="mission-item" data-mission="viaduct">
+            <strong>1. Viaduct Express Run</strong>
+            <small>Route 4472 Flying Scotsman across the 5-Arch Stone Viaduct.</small>
+            <span class="mission-status" id="ms-viaduct">ACTIVE</span>
+          </div>
+          <div class="mission-item" data-mission="shunt">
+            <strong>2. Goods Yard Marshalling</strong>
+            <small>Couple any loose wagon onto D3022 Class 08 in the yard.</small>
+            <span class="mission-status" id="ms-shunt">ACTIVE</span>
+          </div>
+          <div class="mission-item" data-mission="turntable">
+            <strong>3. Depot 180° Turnaround</strong>
+            <small>Turn any locomotive to Approach (180°) on the turntable.</small>
+            <span class="mission-status" id="ms-turntable">ACTIVE</span>
+          </div>
+          <div class="mission-item" id="mission-puzzle">
+            <strong>4. Inglenook Shunting Order</strong>
+            <small id="puzzle-desc">Assemble 2 wagons onto D3022 and spot on Siding 3.</small>
+            <div class="puzzle-actions">
+              <span class="mission-status" id="ms-puzzle">ACTIVE</span>
+              <button id="btn-new-puzzle" class="route-btn">New Order</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- PiP Cab Label -->
+      <div id="pip-label" class="hidden">LIVE CAB PIP</div>
+
+      <!-- First-Person Driver's Cab HUD -->
+      <div id="cab-hud" class="hidden">
+        <div class="cab-hud-row">
+          <span class="cab-hud-title" id="cab-loco-name">4472 Flying Scotsman</span>
+          <span class="cab-hud-speed" id="cab-speed-val">0 MPH</span>
+        </div>
+        <div class="cab-hud-row">
+          <span class="cab-hud-sig-label">NEXT SIGNAL:</span>
+          <span class="cab-hud-sig-badge" id="cab-sig-badge">CLEAR</span>
+        </div>
+        <div class="cab-hud-row" id="cab-route-row">
+          <span class="cab-hud-sig-label">ROUTE:</span>
+          <span class="cab-hud-sig-badge" id="cab-route-val">NONE</span>
+        </div>
+        <div class="cab-hud-row" id="cab-steam-row">
+          <span class="cab-hud-sig-label">COAL / WATER:</span>
+          <span class="cab-hud-sig-label" id="cab-coal-water">100% / 100%</span>
+        </div>
+      </div>
+
+      <!-- Consist Builder Modal -->
+      <div id="consist-modal" class="modal-backdrop hidden">
+        <div class="modal-card consist-card">
+          <div class="modal-header">
+            <h2>Consist Builder &amp; Yard Spawner</h2>
+            <button id="btn-close-consist" class="icon-btn">✕</button>
+          </div>
+          <p class="consist-note">Add rolling stock directly onto <strong id="consist-target-name">4472 Flying Scotsman</strong> (max 8 vehicles) or spawn loose stock in the Goods Yard:</p>
+          <div class="consist-grid">
+            <button class="consist-add-btn" data-kind="coach_pullman" data-label="Pullman Coach">+ Pullman Coach</button>
+            <button class="consist-add-btn" data-kind="coach_teak" data-label="LNER Teak">+ LNER Teak Coach</button>
+            <button class="consist-add-btn" data-kind="coach_br" data-label="BR Mk2 Coach">+ BR Mk2 Coach</button>
+            <button class="consist-add-btn" data-kind="coach_gwr" data-label="GWR Coach">+ GWR Coach</button>
+            <button class="consist-add-btn" data-kind="coach_hst" data-label="InterCity Mk3">+ InterCity Mk3</button>
+            <button class="consist-add-btn" data-kind="wagon_coal" data-label="Coal Truck">+ Coal Wagon</button>
+            <button class="consist-add-btn" data-kind="wagon_plank" data-label="Plank Wagon">+ Plank Wagon</button>
+            <button class="consist-add-btn" data-kind="brake_van" data-label="Brake Van">+ Brake Van</button>
+          </div>
+          <div class="consist-yard-row">
+            <span>Or spawn into Goods Yard:</span>
+            <button class="consist-spawn-btn" data-kind="wagon_coal" data-label="Yard Coal Truck">Spawn Coal Wagon</button>
+            <button class="consist-spawn-btn" data-kind="coach_pullman" data-label="Spare Coach">Spawn Spare Coach</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Signal Box Mini-Map Overlay -->
+      <aside id="signal-box-panel" class="visible">
+        <div class="panel-header">
+          <span class="panel-title">SIGNAL BOX DIAGRAM</span>
+          <div class="panel-header-actions">
+            <span class="panel-hint">Click points or signals</span>
+            <button id="btn-minimap-expand" class="panel-expand-btn" title="Expand Signal Box Diagram">⤢</button>
+          </div>
+        </div>
+        <canvas id="minimap-canvas" width="640" height="328"></canvas>
+        <div class="signal-legend">
+          <span><i class="leg-dot clear"></i> Clear</span>
+          <span><i class="leg-dot occ"></i> Occupied</span>
+          <span><i class="leg-dot sig-g"></i> Signal</span>
+          <span><i class="leg-dot pt"></i> Points</span>
+        </div>
+        <div class="signaller-bar">
+          <span id="signaller-label" class="signaller-label">SIGNALLER: AUTO</span>
+          <button id="btn-signaller-mode" class="route-btn" title="Toggle auto/manual signaller (Y)">Manual</button>
+          <button id="btn-grant-all" class="route-btn" disabled title="Grant every pending route (Shift+G)">Grant All</button>
+        </div>
+        <div id="route-requests" class="route-requests"></div>
+        <div class="route-presets">
+          <button class="route-btn" data-route="straight">All Straight</button>
+          <button class="route-btn" data-route="outertoinner" title="Clockwise inward ladder: C5 → C4 → C3 → Outer → Inner">Outer → Inner</button>
+          <button class="route-btn" data-route="innertoouter" title="Clockwise outward ladder: Inner → Outer → C3 → C4 → C5">Inner → Outer</button>
+          <button class="route-btn" data-route="viaduct">Outer → Viaduct</button>
+          <button class="route-btn" data-route="p3exit">P3 Exit</button>
+          <button class="route-btn" data-route="yardout">Yard Out</button>
+          <button class="route-btn route-save-btn" id="btn-save-route" title="Save current turnout layout as a custom route">+ Save Route</button>
+        </div>
+        <div id="custom-routes" class="route-presets custom-routes"></div>
+      </aside>
+
+      <!-- Derailment / Overload Alert Banner -->
+      <div id="derail-banner" class="hidden" role="alert">
+        <div class="derail-icon">⚡</div>
+        <div class="derail-text">
+          <strong id="derail-title">TRACK SHORT-CIRCUIT / DERAILMENT</strong>
+          <span id="derail-reason">Locomotive ran through points set against it.</span>
+        </div>
+        <button id="btn-rerail-banner" class="rerail-btn">Rerail &amp; Reset Power</button>
+      </div>
+
+      <!-- Toast Notification -->
+      <div id="toast-msg" class="hidden"></div>
+
+      <!-- Minimal Floating Cinema Mode HUD (Toggle with C) -->
+      <div id="cinema-hud" aria-label="Cinema Driving HUD">
+        <button id="chud-prev" class="chud-btn" title="Previous Locomotive ([)">◀</button>
+        <span id="chud-loco" class="chud-loco">4472 Flying Scotsman</span>
+        <button id="chud-next" class="chud-btn" title="Next Locomotive (] / Tab)">▶</button>
+        <button id="chud-dir" class="chud-pill chud-dir-btn" title="Tap to cycle FWD / OFF / REV">OFF</button>
+        <button id="chud-throttle-down" class="chud-btn" title="Decrease Throttle (S)">−</button>
+        <span id="chud-throttle" class="chud-pill">0%</span>
+        <button id="chud-throttle-up" class="chud-btn" title="Increase Throttle (W)">+</button>
+        <span id="chud-speed" class="chud-speed">0 mph</span>
+        <button id="chud-horn" class="chud-btn" title="Whistle / Horn (Space)">📯</button>
+        <button id="chud-hide" class="chud-btn" title="Hide Mini HUD (C)">✕</button>
+      </div>
+
+      <!-- Hover Tooltip -->
+      <div id="hover-tooltip" class="hidden"></div>
+    </main>
+
+    <!-- Bottom Classic Analogue Power Controller -->
+    <footer id="controller-deck">
+      <div class="controller-housing">
+        <div class="ctrl-section loco-selector-section">
+          <div class="section-label">SELECT LOCOMOTIVE</div>
+          <div class="loco-tabs" id="loco-tabs">
+            <button class="loco-tab active" data-loco="0">
+              <span class="loco-swatch lner"></span>
+              <div class="loco-meta">
+                <strong>4472 Flying Scotsman</strong>
+                <small>LNER A3 • Express</small>
+              </div>
+            </button>
+            <button class="loco-tab" data-loco="1">
+              <span class="loco-swatch br-green"></span>
+              <div class="loco-meta">
+                <strong>D3022 Class 08</strong>
+                <small>BR Green • Shunter</small>
+              </div>
+            </button>
+            <button class="loco-tab" data-loco="2">
+              <span class="loco-swatch br-blue"></span>
+              <div class="loco-meta">
+                <strong>47401 Class 47</strong>
+                <small>BR Blue • InterCity</small>
+              </div>
+            </button>
+            <button class="loco-tab" data-loco="3">
+              <span class="loco-swatch garter"></span>
+              <div class="loco-meta">
+                <strong>4468 Mallard</strong>
+                <small>LNER A4 • Streamlined</small>
+              </div>
+            </button>
+            <button class="loco-tab" data-loco="4">
+              <span class="loco-swatch deltic"></span>
+              <div class="loco-meta">
+                <strong>55009 Alycidon</strong>
+                <small>Class 55 • Circuit 3</small>
+              </div>
+            </button>
+            <button class="loco-tab" data-loco="5">
+              <span class="loco-swatch gwr"></span>
+              <div class="loco-meta">
+                <strong>6000 King George V</strong>
+                <small>GWR King • Circuit 4</small>
+              </div>
+            </button>
+            <button class="loco-tab" data-loco="6">
+              <span class="loco-swatch hst"></span>
+              <div class="loco-meta">
+                <strong>43002 InterCity 125</strong>
+                <small>Class 43 HST • Circuit 5</small>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <div class="ctrl-section throttle-section">
+          <div class="dial-wrapper">
+            <div class="dial-bezel" id="throttle-dial" title="Drag or scroll to adjust throttle (W/S)">
+              <div class="dial-ticks" id="dial-ticks"></div>
+              <div class="dial-knob" id="dial-knob">
+                <div class="dial-pointer"></div>
+                <div class="dial-cap"></div>
+              </div>
+            </div>
+            <div class="dial-readout">
+              <span class="readout-label">THROTTLE</span>
+              <span class="readout-value" id="throttle-pct">0%</span>
+              <div class="throttle-step-btns">
+                <button id="btn-throttle-down" class="throttle-step-btn" title="Decrease Throttle (S)" aria-label="Decrease Throttle">−</button>
+                <button id="btn-throttle-up" class="throttle-step-btn" title="Increase Throttle (W)" aria-label="Increase Throttle">+</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="direction-box">
+            <div class="section-label">DIRECTION</div>
+            <div class="dir-switch" id="dir-switch">
+              <button class="dir-btn" data-dir="1">FWD</button>
+              <button class="dir-btn active" data-dir="0">OFF</button>
+              <button class="dir-btn" data-dir="-1">REV</button>
+            </div>
+            <div class="speed-readout">
+              <span id="scale-speed">0 mph</span>
+              <span id="consist-count">5 veh</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="ctrl-section ops-section">
+          <div class="ops-row">
+            <button id="btn-horn" class="hm-push-btn amber" title="Sound Horn / Whistle (Space)">
+              <span>WHISTLE / HORN</span>
+            </button>
+            <button id="btn-uncouple" class="hm-push-btn" title="Uncouple Rear Wagon/Coach (U)">
+              <span>UNCOUPLE REAR</span>
+            </button>
+            <button id="btn-turntable" class="hm-push-btn" title="Rotate Engine Shed Turntable (T)">
+              <span>TURNTABLE</span>
+            </button>
+          </div>
+          <div class="ops-row secondary-ops">
+            <button id="btn-stop-all" class="hm-push-btn small" title="Emergency Stop All Trains (X)">
+              ALL STOP
+            </button>
+            <button id="btn-rerail" class="hm-push-btn small danger" title="Rerail & Reset Overload (R)">
+              RERAIL / RESET
+            </button>
+            <div class="overload-unit" id="overload-unit">
+              <span class="led" id="overload-led"></span>
+              <span class="led-label">OVERLOAD</span>
+            </div>
+            <div class="power-unit">
+              <span class="led on" id="power-led"></span>
+              <span class="led-label">12V DC</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Cinema Mode exit button & hint (shown only while the panels are hidden) -->
+  <button id="btn-cinema-exit" class="cinema-exit-btn" title="Exit Cinema Mode (F / Esc)">✕ Exit Cinema</button>
+  <div id="cinema-hint">Cinema Mode &bull; tap <strong>Exit Cinema</strong> or press <kbd>F</kbd> / <kbd>Esc</kbd> to restore controls</div>
+
+  <!-- Timetable Debrief Modal -->
+  <div id="debrief-modal" class="modal-backdrop hidden">
+    <div class="modal-card timetable-modal">
+      <div class="modal-header">
+        <h2>Timetable Debrief</h2>
+        <button id="btn-close-debrief" class="icon-btn">✕</button>
+      </div>
+      <div id="debrief-body" class="debrief-body"></div>
+    </div>
+  </div>
+
+  <!-- Timetable Editor / Import Modal -->
+  <div id="timetable-editor-modal" class="modal-backdrop hidden">
+    <div class="modal-card timetable-editor-card">
+      <div class="modal-header">
+        <h2>Timetable Editor &amp; Import</h2>
+        <button id="btn-close-tt-editor" class="icon-btn">✕</button>
+      </div>
+      <p class="consist-note">Each service needs <code>id, stock, type, from, to, depart, arrive</code>. Times are sim minutes from midnight (e.g. 480 = 08:00). Stations: oakworth_p1, oakworth_p2, oakworth_p3, south_central, north_parkway, southgate.</p>
+      <textarea id="tt-editor-text" spellcheck="false"></textarea>
+      <div id="tt-editor-status" class="tt-editor-status"></div>
+      <div class="tt-editor-actions">
+        <button id="btn-tt-apply" class="route-btn">Apply</button>
+        <button id="btn-tt-export" class="route-btn">Export JSON</button>
+        <button id="btn-tt-load-file" class="route-btn">Load File…</button>
+        <button id="btn-tt-default" class="route-btn">Default Day</button>
+        <input type="file" id="tt-file-input" accept=".json,application/json" style="display:none" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Help Modal -->
+  <div id="help-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Model Railway Simulator — Operations Manual</h2>
+        <button id="btn-close-help" class="icon-btn">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-grid">
+          <div>
+            <h3>3D Camera &amp; Viewpoints</h3>
+            <ul>
+              <li><strong>Orbit / Tilt:</strong> Left-click &amp; drag anywhere on the scene.</li>
+              <li><strong>Pan:</strong> Right-click &amp; drag (or Shift + Left-drag).</li>
+              <li><strong>Zoom:</strong> Mouse wheel, the <kbd>+</kbd>/<kbd>−</kbd> keys, or the top-bar buttons.</li>
+              <li><strong>Viewpoint Presets:</strong> Press <kbd>1</kbd>–<kbd>9</kbd> for 3D Overview, Top-Down, Trackside, Station, Goods Yard, Shed, Follow, Driver's Cab, or Auto-Tour, or <kbd>V</kbd> for Trackside Spotter Tripod.</li>
+              <li><strong>Keyboard Camera:</strong> <kbd>Arrow</kbd> keys pan across the layout; <kbd>Q</kbd>/<kbd>E</kbd> orbit left/right.</li>
+              <li><strong>Cinema Mode:</strong> Press <kbd>F</kbd> to hide every panel and go full-screen (<kbd>C</kbd> toggles the mini driving HUD). Press <kbd>F</kbd> or <kbd>Esc</kbd> to restore. <kbd>H</kbd> hides panels without full-screen.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Driving Trains</h3>
+            <ul>
+              <li>Select any locomotive in the <strong>Power Controller</strong> (click it in 3D, or press <kbd>Tab</kbd> / <kbd>[</kbd> / <kbd>]</kbd>).</li>
+              <li>Set <strong>FWD / OFF / REV</strong> and drag the <strong>Rotary Throttle Dial</strong> (or press <kbd>W</kbd>/<kbd>S</kbd>).</li>
+              <li>Press <kbd>Space</kbd> for whistle/horn, and toggle <strong>Audio</strong> in the top bar.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Points, Signals &amp; Turntable</h3>
+            <ul>
+              <li><strong>Click any turnout</strong> in 3D (or on the Signal Box diagram) to throw the points.</li>
+              <li>Use the <strong>Outer → Inner</strong> and <strong>Inner → Outer</strong> presets in the Signal Box panel to line the clockwise crossover ladder across all five circuits.</li>
+              <li><strong>Click any signal</strong> to cycle <em>Auto / Force Red / Force Green</em>.</li>
+              <li><strong>Click the Turntable</strong> (or press <kbd>T</kbd>) to align with the Engine Shed bays.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Shunting &amp; Derailments</h3>
+            <ul>
+              <li>Back the <strong>Class 08 Shunter</strong> slowly into loose wagons to couple automatically; press <kbd>U</kbd> to uncouple.</li>
+              <li>Running through points set against you triggers a <strong>3D derailment</strong> with sparks—click <strong>Rerail / Reset</strong> (<kbd>R</kbd>).</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Timetable &amp; Signaller</h3>
+            <ul>
+              <li>Open the <strong>Timetable</strong> panel and press <strong>Start Day</strong> to run booked services with the signaller clearing routes automatically.</li>
+              <li>Use <strong>Pause</strong> and <strong>Speed</strong> to watch the day at 0.5×–4×; open <strong>Debrief</strong> for punctuality and cancellations.</li>
+              <li><strong>Editor</strong> imports/exports a JSON timetable so you can path trains across circuits yourself.</li>
+              <li>Press <kbd>Y</kbd> to switch the signaller between <strong>AUTO</strong> and <strong>MANUAL</strong>. In manual mode grant each route in the Signal Box panel, or press <kbd>G</kbd> (hold <kbd>Shift</kbd> for all).</li>
+              <li>Routes are reserved as a safe path; trains hold at the last signal when a platform or block is not clear.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Touch &amp; Tablet Controls (iPad)</h3>
+            <ul>
+              <li><strong>Orbit / Tilt:</strong> Drag with <strong>1 finger</strong> on the 3D scene.</li>
+              <li><strong>Pan &amp; Zoom:</strong> Drag with <strong>2 fingers</strong> to pan; <strong>pinch</strong> to zoom in or out.</li>
+              <li><strong>Tap to Operate:</strong> Tap any turnout, signal, locomotive, turntable, or coal/water point in 3D (or on the Signal Box diagram).</li>
+              <li><strong>Throttle:</strong> Drag the rotary dial up/down with a finger, or tap/hold the <strong>−</strong> / <strong>+</strong> buttons.</li>
+              <li><strong>Cinema Mode:</strong> Tap <strong>Exit Cinema</strong> (top-right) to restore panels; use the floating Cinema HUD to drive.</li>
+            </ul>
+          </div>
+        </div>
+        <p style="margin-top:12px;padding-top:10px;border-top:1px solid #3f3830;font-size:11px;color:#9b9589;">
+          Free, independent hobby simulator. Historical British railway classes, liveries, and station names are referenced for nostalgic enjoyment only and are not affiliated with or endorsed by any railway operator, museum, or trademark holder. Built with Three.js (MIT).
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{
+  "name": "Model Railway Simulator",
+  "short_name": "Model Railway",
+  "description": "A 3D OO-gauge model railway simulator with 5 circuits, Timetable Service Mode, Signaller AI, and touch/iPad support.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1c1612",
+  "theme_color": "#1c1612",
+  "categories": ["games", "simulation"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
