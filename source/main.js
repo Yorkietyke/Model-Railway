@@ -1600,7 +1600,7 @@ if (saveRouteBtn) {
     customRoutes.push({ name, turnouts: snap });
     persistCustomRoutes();
     renderCustomRoutes();
-    showToast(`Saved ${name} (right-click to remove)`);
+    showToast(`Saved ${name} (tap × or right-click to remove)`);
   });
 }
 

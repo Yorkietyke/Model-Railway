@@ -54,7 +54,7 @@ Use the top toolbar or press keys **`1`** through **`9`**:
 
 ## 3. The Analogue Power Controller & Rolling Stock
 
-The bottom control deck is modeled after a classic twin-track analogue railway power controller:
+The bottom control deck is modelled after a classic twin-track analogue railway power controller:
 
 ### Locomotive Selector (7 Trains)
 Click or tap any of the seven locomotive tabs (or click/tap a locomotive directly in 3D):
@@ -71,7 +71,7 @@ Click or tap any of the seven locomotive tabs (or click/tap a locomotive directl
 - **Direction Switch (`FWD` / `OFF` / `REV`):** Sets travel direction. Moving the throttle above 0% while in `OFF` automatically engages `FWD`.
 - **Whistle / Horn (`Space`):** Plays a synthesized steam chime whistle (4472, 4468, 6000) or BR diesel horn (D3022, 47401, 55009, 43002).
 - **AI Auto-Driver (`Auto-Drive`):** Toggle per locomotive to let it cruise automatically, stop at station platforms for `3.5s` with a gentle **Station Arrival Chime**, sound the **Guard's Whistle**, and depart (automatically obeying Red signals). When a locomotive is working a **Timetable service**, the timetable owns its platform calls, dwell and precise stop mark, and the **Signaller AI** clears its route.
-- **Spot TT (`Spot TT`):** One-click helper that sets `P15` and the turntable to `Approach (0°)`, safely auto-uncouples any trailing coaches/wagons onto their current track (keeping the tender coupled on steam locos), and spots the locomotive dead-center on the turntable pivot for smooth, jerk-free rotation.
+- **Spot TT (`Spot TT`):** One-click helper that sets `P15` and the turntable to `Approach (0°)`, safely auto-uncouples any trailing coaches/wagons onto their current track (keeping the tender coupled on steam locos), and spots the locomotive dead-centre on the turntable pivot for smooth, jerk-free rotation.
 - **Turntable (`T`):** Rotates the Engine Shed turntable bridge smoothly through **`Approach (0°)`** → **`Shed Bay 1`** (North bay) → **`Shed Bay 2`** (South bay) → **`Approach (180°)`**.
 - **Steam Servicing (Coal & Water):** Steam locomotives gradually consume **Coal** and **Water** while running (visible in the **Driver's Cab HUD** `8`). Click the grey cylindrical **Water Tower** beside the Engine Shed (`6`) to refill **Water** to `100%`, or click the dark square **Coal Loader** (with black coal heap) next to the Goods Shed (`5`) to refill **Coal** to `100%`.
 - **Consist Builder (`Consist`):** Couple extra Pullman, Teak, BR Mk2, GWR, or InterCity Mk3 coaches and freight wagons onto the selected train (up to 8 vehicles), or spawn loose rolling stock directly into the Goods Yard.
@@ -92,7 +92,7 @@ Click or tap any of the seven locomotive tabs (or click/tap a locomotive directl
 - Click any turnout in 3D or on the **Signal Box Diagram** (`B` — click **`⤢`** to expand full-screen) to throw the switch, or use the **One-Click Route Presets** (*All Straight*, *Outer → Inner*, *Inner → Outer*, *Outer → Viaduct*, *P3 Exit*, *Yard Out*) at the bottom of the diagram.
 - The **Outer → Inner** and **Inner → Outer** presets line the clockwise ladder of crossovers across all five circuits. Their points **auto-normalise after the train has cleared them**, so the layout is ready for the next circuit instead of derailing on the following lap.
 - **Signal Box Interlocking (`Interlock: On/Off`):** Enable **`Interlock: On`** in the top bar to lock any turnout while a train is passing over or closely approaching its blades, preventing accidental mid-train point switches.
-- **Spring-Point Trailing Behavior:** At low speeds (`< 30`), a train exiting a trailing turnout gently springs the blades into alignment; at high speeds (`>= 30`), running through a trailing point set against the train triggers a derailment.
+- **Spring-Point Trailing Behaviour:** At low speeds (`< 30`), a train exiting a trailing turnout gently springs the blades into alignment; at high speeds (`>= 30`), running through a trailing point set against the train triggers a derailment.
 
 ### Route-Aware Signals (`S1`–`S12`) & ATP
 The layout features **12 interactive signals** (semaphore arms and colour-light posts) across all 5 circuits combining **route-aware automatic block detection** with manual Signal Box overrides.
@@ -193,7 +193,7 @@ Click **Rerail & Reset Power** (or press **`R`**) to recover.
 The turntable cycles smoothly through **`Approach (0°)`** → **`Shed Bay 1`** (North bay) → **`Shed Bay 2`** (South bay) → **`Approach (180°)`**. **Shed Bay 1** and **Shed Bay 2** are covered stabling and servicing roads inside the brick Engine Shed for solo locomotives (or steam loco + tender).
 
 1. Press **`6`** to focus on the **Engine Shed & Turntable**.
-2. **Quick Setup (`Spot TT`):** Select any locomotive and click **`Spot TT`** in the top bar—it automatically aligns `P15` and the turntable to **`Approach (0°)`**, safely uncouples any trailing coaches onto their track, and centers the locomotive smoothly on the turntable pivot. *(Or drive a solo locomotive onto the bridge manually at `20%` throttle via `P15` Diverging.)*
+2. **Quick Setup (`Spot TT`):** Select any locomotive and click **`Spot TT`** in the top bar—it automatically aligns `P15` and the turntable to **`Approach (0°)`**, safely uncouples any trailing coaches onto their track, and centres the locomotive smoothly on the turntable pivot. *(Or drive a solo locomotive onto the bridge manually at `20%` throttle via `P15` Diverging.)*
 3. **To Stable in the Shed:** Press **`T`** (or click the turntable) once for **`Shed Bay 1`** or twice for **`Shed Bay 2`**. Once aligned, apply gentle **`FWD`** throttle (`20%`) to drive straight nose-first into the matching Engine Shed bay and stop before the buffer stop.
 4. **To Turn 180°:** Press **`T`** until **`Approach (180°)`** aligns smoothly, then apply **`FWD`** throttle to drive out nose-first back onto the approach track.
 5. **Steam Servicing:** Click the grey cylindrical **Water Tower** beside the Engine Shed (`6`) to refill **Water** to `100%`, or press **`5` (Goods Yard)** and click the dark square **Coal Loader** (with black coal heap) next to the Goods Shed to refill **Coal** to `100%` (check live gauges in **`8` Driver's Cab**).
