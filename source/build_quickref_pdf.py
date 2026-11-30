@@ -326,7 +326,7 @@ BODY = """
   <td class="k">B</td><td class="a">Toggle Signal Box diagram</td>
 </tr>
 <tr>
-  <td class="k">C</td><td class="a">Cinema driving HUD</td>
+  <td class="k">C / D</td><td class="a">Cinema HUD / Timetable overlay</td>
   <td class="gap"></td>
   <td class="k">Y</td><td class="a">Signaller Auto / Manual</td>
 </tr>

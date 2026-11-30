@@ -322,6 +322,7 @@ function refreshViewportSize() {
 function setCinemaMode(on, { fullscreen = true } = {}) {
   cinemaMode = !!on;
   document.body.classList.toggle('cinema-mode', cinemaMode);
+  document.body.classList.remove('cinema-timetable-open');
   if (cinemaBtn) cinemaBtn.classList.toggle('active', cinemaMode);
 
   if (cinemaMode) {
@@ -703,9 +704,22 @@ if (timetableBtn && timetablePanel) {
     }
   });
 }
+function toggleTimetableOverlay() {
+  if (!timetablePanel) return;
+  if (cinemaMode) {
+    const open = document.body.classList.toggle('cinema-timetable-open');
+    timetablePanel.classList.toggle('hidden', !open);
+    if (timetableBtn) timetableBtn.classList.toggle('active', open || timetable.active);
+    if (open) refreshTimetablePanel();
+  } else if (timetableBtn) {
+    timetableBtn.click();
+  }
+}
+
 if (ttCloseBtn && timetablePanel) {
   ttCloseBtn.addEventListener('click', () => {
     timetablePanel.classList.add('hidden');
+    document.body.classList.remove('cinema-timetable-open');
     timetableBtn.classList.toggle('active', timetable.active);
   });
 }
@@ -1338,6 +1352,7 @@ function stepSelectedLoco(delta) {
 const chudPrevBtn = document.getElementById('chud-prev');
 const chudNextBtn = document.getElementById('chud-next');
 const chudHornBtn = document.getElementById('chud-horn');
+const chudTimetableBtn = document.getElementById('chud-timetable');
 const chudHideBtn = document.getElementById('chud-hide');
 const chudThrottleDownBtn = document.getElementById('chud-throttle-down');
 const chudThrottleUpBtn = document.getElementById('chud-throttle-up');
@@ -1349,6 +1364,7 @@ const chudSpeedEl = document.getElementById('chud-speed');
 if (chudPrevBtn) chudPrevBtn.addEventListener('click', () => stepSelectedLoco(-1));
 if (chudNextBtn) chudNextBtn.addEventListener('click', () => stepSelectedLoco(1));
 if (chudHornBtn) chudHornBtn.addEventListener('click', () => document.getElementById('btn-horn').click());
+if (chudTimetableBtn) chudTimetableBtn.addEventListener('click', () => toggleTimetableOverlay());
 if (chudHideBtn) chudHideBtn.addEventListener('click', () => document.body.classList.add('cinema-hud-hidden'));
 if (chudDirEl) {
   chudDirEl.addEventListener('click', () => {
@@ -1387,6 +1403,8 @@ window.addEventListener('keydown', (e) => {
       const hidden = document.body.classList.toggle('cinema-hud-hidden');
       showToast(hidden ? 'Cinema HUD hidden (press C to show)' : 'Cinema HUD visible');
     }
+  } else if (e.key === 'd' || e.key === 'D') {
+    toggleTimetableOverlay();
   } else if (e.key === 'w' || e.key === 'W') {
     const t = getSelectedTrain();
     if (!t.derailed) {

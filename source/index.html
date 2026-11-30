@@ -61,7 +61,7 @@
         <button id="btn-interlock" class="pill-btn" title="Signal Box Interlocking (Lock Points Under Trains)">Interlock: Off</button>
         <button id="btn-overspeed" class="pill-btn" title="Toggle Curve/Crossover Overspeed Derailments">Speed Limit: Off</button>
         <button id="btn-autodrive" class="pill-btn" title="Toggle AI Auto-Driver + Station Stops for Selected Loco">Auto-Drive</button>
-        <button id="btn-timetable" class="pill-btn" title="Run a booked timetable day with Signaller AI">Timetable</button>
+        <button id="btn-timetable" class="pill-btn" title="Run a booked timetable day with Signaller AI (D)">Timetable</button>
         <button id="btn-spot-tt" class="pill-btn" title="Auto-Spot Selected Loco onto Turntable Center">Spot TT</button>
         <button id="btn-consist" class="pill-btn" title="Open Consist Builder (Add Coaches/Wagons)">Consist</button>
         <button id="btn-missions" class="pill-btn" title="Dispatch Challenges & Scenarios">Missions</button>
@@ -254,6 +254,7 @@
         <button id="chud-throttle-up" class="chud-btn" title="Increase Throttle (W)">+</button>
         <span id="chud-speed" class="chud-speed">0 mph</span>
         <button id="chud-horn" class="chud-btn" title="Whistle / Horn (Space)">📯</button>
+        <button id="chud-timetable" class="chud-btn" title="Toggle Timetable (D)">📅</button>
         <button id="chud-hide" class="chud-btn" title="Hide Mini HUD (C)">✕</button>
       </div>
 
@@ -387,7 +388,7 @@
 
   <!-- Cinema Mode exit button & hint (shown only while the panels are hidden) -->
   <button id="btn-cinema-exit" class="cinema-exit-btn" title="Exit Cinema Mode (F / Esc)">✕ Exit Cinema</button>
-  <div id="cinema-hint">Cinema Mode &bull; tap <strong>Exit Cinema</strong> or press <kbd>F</kbd> / <kbd>Esc</kbd> to restore controls</div>
+  <div id="cinema-hint">Cinema Mode &bull; <kbd>D</kbd> Timetable &bull; tap <strong>Exit Cinema</strong> or press <kbd>F</kbd> / <kbd>Esc</kbd> to restore</div>
 
   <!-- Timetable Debrief Modal -->
   <div id="debrief-modal" class="modal-backdrop hidden">
@@ -437,7 +438,7 @@
               <li><strong>Zoom:</strong> Mouse wheel, the <kbd>+</kbd>/<kbd>−</kbd> keys, or the top-bar buttons.</li>
               <li><strong>Viewpoint Presets:</strong> Press <kbd>1</kbd>–<kbd>9</kbd> for 3D Overview, Top-Down, Trackside, Station, Goods Yard, Shed, Follow, Driver's Cab, or Auto-Tour, or <kbd>V</kbd> for Trackside Spotter Tripod.</li>
               <li><strong>Keyboard Camera:</strong> <kbd>Arrow</kbd> keys pan across the layout; <kbd>Q</kbd>/<kbd>E</kbd> orbit left/right.</li>
-              <li><strong>Cinema Mode:</strong> Press <kbd>F</kbd> to hide every panel and go full-screen (<kbd>C</kbd> toggles the mini driving HUD). Press <kbd>F</kbd> or <kbd>Esc</kbd> to restore. <kbd>H</kbd> hides panels without full-screen.</li>
+              <li><strong>Cinema Mode:</strong> Press <kbd>F</kbd> to hide every panel and go full-screen (<kbd>C</kbd> toggles the mini driving HUD, <kbd>D</kbd> toggles the Timetable overlay). Press <kbd>F</kbd> or <kbd>Esc</kbd> to restore. <kbd>H</kbd> hides panels without full-screen.</li>
             </ul>
           </div>
           <div>

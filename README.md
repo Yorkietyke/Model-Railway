@@ -57,7 +57,7 @@ Key highlights:
 - `1`–`9` camera presets, `W`/`S` throttle, `Space` whistle, `X` All-Stop
 - `Tab` / `[` / `]` cycle locomotives, `U` uncouple, `T` turntable
 - `B` Signal Box, `Y` Signaller Auto/Manual, `G` grant route
-- `F` cinema mode, `H` hide menus, `L` weather, `M` audio
+- `F` cinema mode, `H` hide menus, `D` toggle Timetable (works in full-screen), `L` weather, `M` audio
 - **Touch / iPad:** 1-finger drag to orbit, 2-finger drag to pan, 2-finger pinch to zoom, tap to operate points/signals/trains, drag throttle dial or tap `−`/`+`, and tap **Exit Cinema** to restore panels
 
 ## Default timetable

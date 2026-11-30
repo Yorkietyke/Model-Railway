@@ -1511,13 +1511,17 @@ body.cinema-mode #controller-deck,
 body.cinema-mode #signal-box-panel,
 body.cinema-mode #departure-board,
 body.cinema-mode #mission-panel,
-body.cinema-mode #timetable-panel,
-body.cinema-mode #debrief-modal,
-body.cinema-mode #timetable-editor-modal,
+body.cinema-mode:not(.cinema-timetable-open) #timetable-panel,
+body.cinema-mode:not(.cinema-timetable-open) #debrief-modal,
+body.cinema-mode:not(.cinema-timetable-open) #timetable-editor-modal,
 body.cinema-mode #pip-label,
 body.cinema-mode #toast-msg,
 body.cinema-mode #hover-tooltip {
   display: none !important;
+}
+
+body.cinema-mode.cinema-timetable-open #timetable-panel {
+  z-index: 84;
 }
 
 .icon-btn.active {

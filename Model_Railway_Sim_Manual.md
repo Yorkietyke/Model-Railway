@@ -167,7 +167,7 @@ Click **Rerail & Reset Power** (or press **`R`**) to recover.
 | **`F`** | Toggle Full-Screen Cinema Mode | **`C`** | Toggle Cinema Driving HUD |
 | **`H`** | Hide / Show Menus (no full-screen) | **`Esc`** | Exit Cinema Mode |
 | **`G`** | Grant Next Route (`Shift+G` = All) | **`Y`** | Signaller Auto / Manual |
-| **`+` / `−`** | Zoom In / Out | **`?`** | Controls & Guide Modal |
+| **`D`** | Toggle Timetable (works in full-screen) | **`+` / `−`** | Zoom In / Out (`?` = Guide) |
 
 ---
 

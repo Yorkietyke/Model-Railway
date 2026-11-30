@@ -808,7 +808,7 @@ HTML = f"""<!DOCTYPE html>
   <h2 class="sub-title">Camera, Touch, Cinema Mode &amp; Direct Clicking</h2>
   <ul>
     <li><strong>Mouse / Touch / Keys:</strong> Left-drag (or 1-finger) orbit, right-drag (or 2-finger) pan, scroll/pinch or <code>+</code>/<code>&minus;</code> zoom; <code>Arrows</code> pan, <code>Q</code>/<code>E</code> orbit, <code>V</code> <strong>Spotter Tripod</strong> (click/tap layout to move), <code>Tab</code>/<code>[</code>/<code>]</code> switch loco.</li>
-    <li><strong>Cinema, Touch &amp; Gamepad:</strong> <code>F</code> full-screen without menus (<code>H</code> panels only, <code>C</code> mini HUD, tap <strong>Exit Cinema</strong> on tablets); drag dial or tap <code>&minus;</code>/<code>+</code> for throttle; USB Gamepad (Stick Y throttle, A whistle, B Stop, LB/RB switch loco).</li>
+    <li><strong>Cinema, Touch &amp; Gamepad:</strong> <code>F</code> full-screen without menus (<code>H</code> panels only, <code>C</code> mini HUD, <code>D</code> Timetable overlay, tap <strong>Exit Cinema</strong> on tablets); drag dial or tap <code>&minus;</code>/<code>+</code> for throttle; USB Gamepad (Stick Y throttle, A whistle, B Stop, LB/RB switch loco).</li>
     <li><strong>Direct 3D Click / Tap:</strong> Click or tap locos, turnouts, signals, turntable, <strong>Water Crane</strong>, or <strong>Coal Loader</strong> (refills steam coal &amp; loads yard coal wagons).</li>
   </ul>
 
