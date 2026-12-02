@@ -24,8 +24,8 @@ STYLE = """
 
 html {
   font-family: "DejaVu Sans", sans-serif;
-  font-size: 7.6pt;
-  line-height: 1.33;
+  font-size: 7.35pt;
+  line-height: 1.3;
   color: #1d2722;
 }
 
@@ -218,12 +218,12 @@ BODY = """
 <td class="col">
   <h2>Layout &amp; Features</h2>
   <ul>
-    <li><b>Five concentric OO circuits</b> and four stations &mdash; Oakworth P1&ndash;P3, South Central, North Parkway and Southgate &mdash; on a 148&times;84 club baseboard in a furnished living room.</li>
+    <li><b>Five concentric OO circuits</b> and four stations &mdash; Oakworth P1&ndash;P3, South Central, North Parkway and Southgate &mdash; on a 148&times;84 club baseboard in a heritage living room.</li>
     <li><b>Seven locomotives:</b> Flying Scotsman, Class 08, Class 47, Mallard, Deltic <i>Alycidon</i>, King George V and HST 43002, with coaches, wagons and brake vans.</li>
-    <li><b>27 turnouts and 12 signals</b>, plus a 5-arch viaduct branch, goods yard, engine shed, turntable, water tower, coal loader, village high street and interlocked level crossing.</li>
+    <li><b>27 turnouts and 12 vivid signals</b>, plus a 5-arch viaduct branch, goods yard, engine shed, turntable, water tower, coal loader, Yorkshire village cottages and UK left-hand interlocked level crossing.</li>
     <li><b>Driving detail:</b> throttle and direction, wheel-slip sparks, coupling at 15&ndash;25% throttle, steam coal/water use, overload, derailment and rerail.</li>
-    <li><b>Living layout:</b> five weather/time modes, swaying trees, river, smoke, working clock, signage, and boosted spatial Web Audio (M).</li>
-    <li><b>Photo mode, High/Eco graphics, Save/Load</b> and portable JSON export/import.</li>
+    <li><b>Living layout:</b> five weather/time modes, swaying trees, river, smoke, working clock, signage, and spatial Web Audio (M) with soft rhythmic diesel thrum.</li>
+    <li><b>Photo mode, High/Eco graphics (instanced track), Save/Load</b> and portable JSON export/import.</li>
   </ul>
 </td>
 <td class="col">

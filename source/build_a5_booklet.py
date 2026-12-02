@@ -642,9 +642,9 @@ HTML = f"""<!DOCTYPE html>
   <p>
     Inspired by classic 1970s&ndash;1980s British OO-gauge tabletop layouts,
     <strong>Model Railway Simulator</strong> places an expanded 5-circuit
-    grand club baseboard inside a warm modern living room. Operate seven
+    grand club baseboard inside a warm heritage living room. Operate seven
     independent locomotives with a vintage rotary power controller, throw
-    27 interactive turnouts, manage 12 signals, turn steam engines 180&deg; on
+    27 interactive turnouts, manage 12 vivid signals, turn steam engines 180&deg; on
     the motorised turntable, and shunt freight across the Goods Yard.
   </p>
 
@@ -815,14 +815,14 @@ HTML = f"""<!DOCTYPE html>
   <h2 class="sub-title">Weather, Spatial Audio, Timetable &amp; Save</h2>
   <ul>
     <li><strong>5 Weather Modes (<code>L</code>):</strong> Daylight, Dusk, Rainy Night (3D rain, station halos &amp; rain patter), <strong>Winter Snow</strong> (3D snow, frosted grass/roofs &amp; wind), and Morning (dawn birdsong).</li>
-    <li><strong>Spatial Audio (<code>M</code>) &amp; Operations:</strong> 3D stereo-panned chuffs, diesel hum, whistles, station clock/chime, crossing bell &amp; tunnel acoustics; <strong>Timetable Service Mode</strong> (Start Day, Pause, 0.5&times;&ndash;4&times; Speed, Debrief, JSON Editor), <strong>Inglenook Orders</strong> &amp; <strong>+ Save Route</strong>.</li>
-    <li><strong>Photo, GFX &amp; Save:</strong> Capture PNG postcards (<strong>Photo</strong>), toggle <strong>GFX: High/Eco</strong>, or <strong>Save/Load</strong> &amp; <strong>Export/Import</strong> <code>.json</code>.</li>
+    <li><strong>Spatial Audio (<code>M</code>) &amp; Operations:</strong> 3D stereo-panned chuffs, soft rhythmic diesel thrum, whistles, station clock/chime, crossing bell &amp; tunnel acoustics; <strong>Timetable Service Mode</strong> (Start Day, Pause, 0.5&times;&ndash;4&times; Speed, Debrief, JSON Editor), <strong>Inglenook Orders</strong> &amp; <strong>+ Save Route</strong>.</li>
+    <li><strong>Photo, GFX &amp; Save:</strong> Capture PNG postcards (<strong>Photo</strong>), toggle <strong>GFX: High/Eco</strong> (fast instanced track rendering), or <strong>Save/Load</strong> &amp; <strong>Export/Import</strong> <code>.json</code>.</li>
   </ul>
 
   <div class="callout">
     <div class="callout-title">Display &amp; Performance</div>
     <p>
-      <strong>Desktop:</strong> 1920&times;1080 recommended (1366&times;768 min; 1080p at 125% scaling is fine).
+      <strong>Desktop / Chromebook:</strong> 1280&times;720+ ideal (1024&times;768 min; 1920&times;1080 optimal).
       <strong>Tablets / iPads:</strong> Supported in landscape &amp; portrait with scrollable toolbars,
       touch-sized controls, and auto-collapsed Signal Box on narrow screens.
     </p>
@@ -955,8 +955,8 @@ HTML = f"""<!DOCTYPE html>
   <h2 class="sub-title">Living Layout &amp; Interlocked Level Crossing</h2>
   <p>
     Steam coupling rods oscillate with glowing fireboxes past 3D station boards,
-    telegraph poles, fencing, smoking cottages, and the <strong>Interlocked East
-    Level Crossing</strong> where barriers lower on train approach and give a vehicle already on the rails a short grace period to clear.
+    telegraph poles, fencing, smoking Yorkshire village cottages, and the <strong>Interlocked East
+    Level Crossing</strong> (with UK left-hand Routemaster bus &amp; saloon car traffic) where barriers lower on train approach and give a vehicle already on the rails a short grace period to clear.
   </p>
 
   <div class="running-footer">

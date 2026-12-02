@@ -314,8 +314,8 @@ BODY = """
 </table>
 
 <div class="footer">
-  <span><b>Full manual:</b> Model_Railway_Sim_Manual.pdf</span>
-  <span><b>Display:</b> 1920&times;1080 recommended &bull; 1366&times;768 minimum</span>
+  <span><b>Guides:</b> Model_Railway_Sim_QuickStart.pdf &bull; Model_Railway_Sim_Manual.pdf</span>
+  <span><b>Display:</b> 1280&times;720+ ideal &bull; 1024&times;768 minimum</span>
   <span>Edition {edition}</span>
 </div>
 """

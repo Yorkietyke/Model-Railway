@@ -52,7 +52,7 @@ The A5 booklet builder looks for a local Chromium/Chrome or a Playwright Chromiu
 
 ## Controls
 
-See **`Model_Railway_Sim_HowToPlay.pdf`** for the quick start and full key map. The complete operating guide, tutorials and signal/turnout tables are in **`Model_Railway_Sim_Manual.pdf`**.
+See **`Model_Railway_Sim_QuickStart.pdf`** for a printable one-page A4 quick start guide (with web/device install, all features, tutorials, and commands), or **`Model_Railway_Sim_HowToPlay.pdf`** for the key map. The complete operating guide, tutorials and signal/turnout tables are in **`Model_Railway_Sim_Manual.pdf`**.
 
 Key highlights:
 
@@ -68,11 +68,11 @@ The default Saturday diagram runs **24 services** across the five circuits. It o
 
 ## Display & Installing as a Web App (PWA)
 
-1920×1080 is recommended on desktop (1366×768 minimum). iPads and touchscreen tablets are supported in both landscape and portrait with scrollable toolbars and touch-sized controls.
+**1024×768** is the recommended comfortable minimum (8–10" tablet in landscape / Chromebook / small laptop), with **1280×720+** ideal and **1920×1080** optimal on desktop. Fast GPU instanced track rendering keeps performance smooth across Chromebooks, laptops, and iPads.
 
 When hosted via GitHub Pages (HTTPS), the simulator is installable as an offline-capable Progressive Web App:
 - **iPad / iPhone (Safari):** Open the page, tap **Share** → **Add to Home Screen**.
-- **Desktop / Android (Chrome / Edge):** Click the **Install** icon in the address bar.
+- **Desktop / Chromebook / Android (Chrome / Edge):** Click the **Install** icon in the address bar (or menu → *Install app*).
 
 ## License & Disclaimer
 
