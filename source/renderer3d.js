@@ -2185,7 +2185,8 @@ export class RailwayRenderer3D {
     }
     addRoadWheels(busGrp, [-0.82, 0.88], 0.44, 0.20);
 
-    busGrp.position.set(44.0, 0, 0.52);
+    // UK drive-on-the-left: heading East (+X) uses North lane (-Z)
+    busGrp.position.set(44.0, 0, -0.52);
     this.scene.add(busGrp);
     this.roadVehicles.push({ mesh: busGrp, dir: 1, speed: 3.4, minX: 43.0, maxX: 72.5, stopX: 46.2 });
 
@@ -2254,7 +2255,8 @@ export class RailwayRenderer3D {
     }
     addRoadWheels(carGrp, [-0.50, 0.52], 0.38, 0.16);
 
-    carGrp.position.set(71.5, 0, -0.52);
+    // UK drive-on-the-left: heading West (-X) uses South lane (+Z)
+    carGrp.position.set(71.5, 0, 0.52);
     carGrp.rotation.y = Math.PI;
     this.scene.add(carGrp);
     this.roadVehicles.push({ mesh: carGrp, dir: -1, speed: 4.5, minX: 43.0, maxX: 72.5, stopX: 70.8 });
