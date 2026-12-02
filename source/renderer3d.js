@@ -74,6 +74,8 @@ export class RailwayRenderer3D {
     this.animTime = 0;
 
     this._initThree();
+    this._initTextures();
+    this._initRollingStockAssets();
     this._buildEnvironment();
     this._buildTracksAndStructures();
     this._buildScenery();
@@ -85,90 +87,350 @@ export class RailwayRenderer3D {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.outputEncoding = THREE.sRGBEncoding;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0xe3dcd0);
-    this.scene.fog = new THREE.Fog(0xe3dcd0, 210, 420);
+    this.scene.background = new THREE.Color(0xd8cfc2);
+    this.scene.fog = new THREE.Fog(0xd8cfc2, 200, 400);
+
+    // Lightweight procedural room/attic PMREM environment map for glossy paint, brass & steel rails
+    this.scene.environment = this._createProceduralEnvMap();
 
     this.camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.5, 500);
     this.raycaster = new THREE.Raycaster();
 
-    // Lights
-    this.hemiLight = new THREE.HemisphereLight(0xfff5e4, 0x3b3026, 0.85);
+    // Balanced Miniature-Studio Lighting: low ambient for real shadow depth, warm key + cool rim
+    this.ambientLight = new THREE.AmbientLight(0xfff1dc, 0.18);
+    this.scene.add(this.ambientLight);
+
+    this.hemiLight = new THREE.HemisphereLight(0xfff0d4, 0x2a2118, 0.48);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff1d6, 1.05);
-    this.sunLight.position.set(45, 75, 40);
+    this.sunLight = new THREE.DirectionalLight(0xffe9c8, 1.55);
+    this.sunLight.position.set(42, 68, 36);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.width = 2048;
     this.sunLight.shadow.mapSize.height = 2048;
-    this.sunLight.shadow.camera.near = 10;
-    this.sunLight.shadow.camera.far = 260;
-    const d = 135;
-    this.sunLight.shadow.camera.left = -d;
-    this.sunLight.shadow.camera.right = d;
-    this.sunLight.shadow.camera.top = d;
-    this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.bias = -0.0006;
-    this.sunLight.shadow.normalBias = 0.04;
+    this.sunLight.shadow.camera.near = 15;
+    this.sunLight.shadow.camera.far = 200;
+    // Tight shadow frustum fitted to the 148x84 baseboard for crisp shadows
+    this.sunLight.shadow.camera.left = -82;
+    this.sunLight.shadow.camera.right = 82;
+    this.sunLight.shadow.camera.top = 56;
+    this.sunLight.shadow.camera.bottom = -56;
+    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.normalBias = 0.035;
     this.scene.add(this.sunLight);
+
+    // Subtle cool sky fill/rim from opposite side to sculpt locomotive curves
+    this.rimLight = new THREE.DirectionalLight(0xb5d3f5, 0.28);
+    this.rimLight.position.set(-55, 38, -42);
+    this.scene.add(this.rimLight);
+  }
+
+  _createProceduralEnvMap() {
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    pmrem.compileEquirectangularShader();
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x2c241d);
+
+    const wallMat = new THREE.MeshBasicMaterial({ color: 0x5c4f41, side: THREE.BackSide });
+    const roomBox = new THREE.Mesh(new THREE.BoxGeometry(40, 24, 40), wallMat);
+    envScene.add(roomBox);
+
+    // Warm overhead attic/room softbox panels
+    const ceilingLightMat = new THREE.MeshBasicMaterial({ color: 0xfff3dc });
+    const panelGeo = new THREE.PlaneGeometry(14, 7);
+    for (const [px, pz] of [[-8, -5], [8, 5]]) {
+      const p = new THREE.Mesh(panelGeo, ceilingLightMat);
+      p.position.set(px, 11.8, pz);
+      p.rotation.x = Math.PI / 2;
+      envScene.add(p);
+    }
+
+    // Soft cool daylight window panel on one side for metallic rail & clearcoat highlights
+    const winPanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(18, 9),
+      new THREE.MeshBasicMaterial({ color: 0xd8ecff })
+    );
+    winPanel.position.set(0, 3, -19.8);
+    envScene.add(winPanel);
+
+    // Warm dark floor bounce
+    const floorPanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(40, 40),
+      new THREE.MeshBasicMaterial({ color: 0x2a1f16 })
+    );
+    floorPanel.position.y = -11.8;
+    floorPanel.rotation.x = -Math.PI / 2;
+    envScene.add(floorPanel);
+
+    const envRT = pmrem.fromScene(envScene, 0.04);
+    pmrem.dispose();
+    roomBox.geometry.dispose();
+    wallMat.dispose();
+    panelGeo.dispose();
+    ceilingLightMat.dispose();
+    winPanel.geometry.dispose();
+    winPanel.material.dispose();
+    floorPanel.geometry.dispose();
+    floorPanel.material.dispose();
+    return envRT.texture;
+  }
+
+  _makePBRTextures(width, height, repeatX, repeatY, drawFn) {
+    const diffC = document.createElement('canvas');
+    diffC.width = width;
+    diffC.height = height;
+    const bumpC = document.createElement('canvas');
+    bumpC.width = width;
+    bumpC.height = height;
+
+    drawFn(diffC.getContext('2d'), bumpC.getContext('2d'), width, height);
+
+    const maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy() || 1);
+    const map = new THREE.CanvasTexture(diffC);
+    map.wrapS = THREE.RepeatWrapping;
+    map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(repeatX, repeatY);
+    map.anisotropy = maxAniso;
+    map.encoding = THREE.sRGBEncoding;
+
+    const bumpMap = new THREE.CanvasTexture(bumpC);
+    bumpMap.wrapS = THREE.RepeatWrapping;
+    bumpMap.wrapT = THREE.RepeatWrapping;
+    bumpMap.repeat.set(repeatX, repeatY);
+    bumpMap.anisotropy = maxAniso;
+
+    return { map, bumpMap };
+  }
+
+  _initTextures() {
+    // 1. Mottled Static-Grass Flocking (earthy olive/moss/soil variation, no flat neon green)
+    const grassPair = this._makePBRTextures(256, 256, 10, 6, (ctx, bctx, w, h) => {
+      ctx.fillStyle = '#3d592a';
+      ctx.fillRect(0, 0, w, h);
+      bctx.fillStyle = '#808080';
+      bctx.fillRect(0, 0, w, h);
+      // Soft earth/moss patches
+      for (let i = 0; i < 45; i++) {
+        const x = Math.random() * w, y = Math.random() * h, r = 10 + Math.random() * 26;
+        const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+        const isSoil = Math.random() < 0.25;
+        g.addColorStop(0, isSoil ? 'rgba(72,62,42,0.34)' : 'rgba(46,74,31,0.38)');
+        g.addColorStop(1, 'rgba(61,89,42,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      // Fine static-grass flocking fibres
+      const tones = ['#2e461f', '#3a5727', '#4a6b31', '#5c7a3a', '#6d7c42', '#4d4632'];
+      for (let i = 0; i < 9000; i++) {
+        const x = Math.random() * w, y = Math.random() * h;
+        ctx.fillStyle = tones[Math.floor(Math.random() * tones.length)];
+        ctx.fillRect(x, y, 1 + Math.random() * 2, 1 + Math.random() * 2);
+        const bv = 90 + Math.floor(Math.random() * 110);
+        bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+        bctx.fillRect(x, y, 2, 2);
+      }
+    });
+    this.grassTex = grassPair.map;
+    this.grassBump = grassPair.bumpMap;
+
+    // 2. Winter Snow Flocking
+    const snowPair = this._makePBRTextures(256, 256, 10, 6, (ctx, bctx, w, h) => {
+      ctx.fillStyle = '#cfdbe6';
+      ctx.fillRect(0, 0, w, h);
+      bctx.fillStyle = '#888888';
+      bctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 6500; i++) {
+        const r = Math.random();
+        const x = Math.random() * w, y = Math.random() * h;
+        ctx.fillStyle = r < 0.2 ? '#a9bccd' : r < 0.6 ? '#e5eef6' : '#f7fbff';
+        ctx.fillRect(x, y, 2, 2);
+        const bv = 110 + Math.floor(Math.random() * 90);
+        bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+        bctx.fillRect(x, y, 2, 2);
+      }
+    });
+    this.snowGrassTex = snowPair.map;
+
+    // 3. Granite Ballast Gravel
+    const ballastPair = this._makePBRTextures(128, 128, 1, 2, (ctx, bctx, w, h) => {
+      ctx.fillStyle = '#53514e';
+      ctx.fillRect(0, 0, w, h);
+      bctx.fillStyle = '#707070';
+      bctx.fillRect(0, 0, w, h);
+      const chips = ['#353433', '#494744', '#635f59', '#777168', '#8b8173', '#6b5b49'];
+      for (let i = 0; i < 3600; i++) {
+        const x = Math.random() * w, y = Math.random() * h;
+        const sz = 1 + Math.random() * 2.2;
+        ctx.fillStyle = chips[Math.floor(Math.random() * chips.length)];
+        ctx.fillRect(x, y, sz, sz);
+        const bv = 60 + Math.floor(Math.random() * 175);
+        bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+        bctx.fillRect(x, y, sz, sz);
+      }
+    });
+
+    // 4. Weathered Victorian Red Brick
+    const brickPair = this._makePBRTextures(256, 256, 3, 2, (ctx, bctx, w, h) => {
+      ctx.fillStyle = '#8b8274'; // mortar
+      ctx.fillRect(0, 0, w, h);
+      bctx.fillStyle = '#383838'; // recessed mortar
+      bctx.fillRect(0, 0, w, h);
+      const bh = 16, bw = 32;
+      for (let row = 0; row < h / bh; row++) {
+        const offset = (row % 2) * (bw / 2);
+        for (let col = -1; col <= w / bw; col++) {
+          const x = col * bw + offset;
+          const y = row * bh;
+          const shade = (Math.random() - 0.5) * 26;
+          const r = Math.min(255, Math.max(0, 134 + shade));
+          const g = Math.min(255, Math.max(0, 58 + shade * 0.5));
+          const b = Math.min(255, Math.max(0, 44 + shade * 0.4));
+          ctx.fillStyle = `rgb(${r | 0},${g | 0},${b | 0})`;
+          ctx.fillRect(x + 2, y + 2, bw - 3, bh - 3);
+          const bv = 185 + Math.floor(Math.random() * 45);
+          bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+          bctx.fillRect(x + 2, y + 2, bw - 3, bh - 3);
+        }
+      }
+      // Subtle coal-soot weathering near top/bottom
+      for (let i = 0; i < 600; i++) {
+        ctx.fillStyle = 'rgba(22,18,16,0.16)';
+        ctx.fillRect(Math.random() * w, Math.random() * h, 3, 2);
+      }
+    });
+
+    // 5. Soot-Stained Coursed Yorkshire Stone Blocks (Viaduct & Tunnel Portals)
+    const stonePair = this._makePBRTextures(256, 256, 4, 2, (ctx, bctx, w, h) => {
+      ctx.fillStyle = '#47423b';
+      ctx.fillRect(0, 0, w, h);
+      bctx.fillStyle = '#2d2d2d';
+      bctx.fillRect(0, 0, w, h);
+      const bh = 32, bw = 48;
+      for (let row = 0; row < h / bh; row++) {
+        const offset = (row % 2) * (bw / 2);
+        for (let col = -1; col <= w / bw + 1; col++) {
+          const x = col * bw + offset;
+          const y = row * bh;
+          const v = 112 + (Math.random() - 0.5) * 32;
+          ctx.fillStyle = `rgb(${(v * 1.05) | 0},${(v * 0.99) | 0},${(v * 0.88) | 0})`;
+          ctx.fillRect(x + 2, y + 2, bw - 3, bh - 3);
+          const bv = 175 + Math.floor(Math.random() * 55);
+          bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+          bctx.fillRect(x + 2, y + 2, bw - 3, bh - 3);
+        }
+      }
+      for (let i = 0; i < 1200; i++) {
+        ctx.fillStyle = Math.random() < 0.5 ? 'rgba(25,22,18,0.18)' : 'rgba(180,170,150,0.1)';
+        ctx.fillRect(Math.random() * w, Math.random() * h, 3, 3);
+      }
+    });
+
+    // 6. Welsh Slate Roof Tiles
+    const slatePair = this._makePBRTextures(256, 256, 4, 3, (ctx, bctx, w, h) => {
+      ctx.fillStyle = '#23282e';
+      ctx.fillRect(0, 0, w, h);
+      bctx.fillStyle = '#404040';
+      bctx.fillRect(0, 0, w, h);
+      const th = 16, tw = 24;
+      for (let row = 0; row < h / th; row++) {
+        const offset = (row % 2) * (tw / 2);
+        for (let col = -1; col <= w / tw + 1; col++) {
+          const x = col * tw + offset;
+          const y = row * th;
+          const s = (Math.random() - 0.5) * 18;
+          ctx.fillStyle = `rgb(${(52 + s) | 0},${(58 + s) | 0},${(66 + s) | 0})`;
+          ctx.fillRect(x + 1, y + 1, tw - 2, th - 2);
+          bctx.fillStyle = `rgb(${(175 + s) | 0},${(175 + s) | 0},${(175 + s) | 0})`;
+          bctx.fillRect(x + 1, y + 1, tw - 2, th - 2);
+        }
+      }
+    });
+
+    // 7. Weathered Timber / Creosoted Sleepers
+    const timberPair = this._makePBRTextures(128, 128, 2, 1, (ctx, bctx, w, h) => {
+      ctx.fillStyle = '#38291d';
+      ctx.fillRect(0, 0, w, h);
+      bctx.fillStyle = '#808080';
+      bctx.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 2) {
+        const d = (Math.random() - 0.5) * 20;
+        ctx.fillStyle = `rgb(${(54 + d) | 0},${(39 + d * 0.7) | 0},${(27 + d * 0.5) | 0})`;
+        ctx.fillRect(0, y, w, 2);
+        const bv = 100 + Math.floor(Math.random() * 90);
+        bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+        bctx.fillRect(0, y, w, 2);
+      }
+    });
+
+    // 8. Platform Paving with Crisp White Safety Edging
+    const platPair = this._makePBRTextures(256, 128, 8, 1, (ctx, bctx, w, h) => {
+      ctx.fillStyle = '#8a8378';
+      ctx.fillRect(0, 0, w, h);
+      bctx.fillStyle = '#808080';
+      bctx.fillRect(0, 0, w, h);
+      // Flagstone grid
+      for (let x = 0; x < w; x += 32) {
+        for (let y = 0; y < h; y += 32) {
+          const s = (Math.random() - 0.5) * 14;
+          ctx.fillStyle = `rgb(${(136 + s) | 0},${(130 + s) | 0},${(119 + s) | 0})`;
+          ctx.fillRect(x + 1, y + 1, 30, 30);
+          bctx.fillStyle = '#c8c8c8';
+          bctx.fillRect(x + 1, y + 1, 30, 30);
+        }
+      }
+      // Subtle tarmac/grit speckle
+      for (let i = 0; i < 1200; i++) {
+        ctx.fillStyle = Math.random() < 0.5 ? 'rgba(30,28,25,0.12)' : 'rgba(220,215,205,0.1)';
+        ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+      }
+      // White platform safety lines near both long edges
+      ctx.fillStyle = '#eae5d8';
+      ctx.fillRect(0, 5, w, 6);
+      ctx.fillRect(0, h - 11, w, 6);
+    });
+
+    // 9. Furrowed Tree Bark
+    const barkPair = this._makePBRTextures(64, 128, 2, 2, (ctx, bctx, w, h) => {
+      ctx.fillStyle = '#3f2b1c';
+      ctx.fillRect(0, 0, w, h);
+      bctx.fillStyle = '#707070';
+      bctx.fillRect(0, 0, w, h);
+      for (let x = 0; x < w; x += 3) {
+        const d = (Math.random() - 0.5) * 24;
+        ctx.fillStyle = `rgb(${(62 + d) | 0},${(43 + d * 0.7) | 0},${(28 + d * 0.5) | 0})`;
+        ctx.fillRect(x, 0, 3, h);
+        const bv = 70 + Math.floor(Math.random() * 140);
+        bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+        bctx.fillRect(x, 0, 2, h);
+      }
+    });
+
+    this.pbr = {
+      ballast: ballastPair,
+      brick: brickPair,
+      stone: stonePair,
+      slate: slatePair,
+      timber: timberPair,
+      platform: platPair,
+      bark: barkPair
+    };
   }
 
   _createGrassTexture() {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#4e7c38';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 4500; i++) {
-      const r = Math.random();
-      ctx.fillStyle = r < 0.35 ? '#3e682a' : r < 0.75 ? '#5b8d42' : '#6c9f4e';
-      ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-    }
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(8, 4);
-    return tex;
+    return this.grassTex;
   }
 
   _createSnowGrassTexture() {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#d9e3eb';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 4200; i++) {
-      const r = Math.random();
-      ctx.fillStyle = r < 0.2 ? '#b6c7d4' : r < 0.55 ? '#edf4fa' : '#ffffff';
-      ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-    }
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(8, 4);
-    return tex;
+    return this.snowGrassTex;
   }
 
   _createBallastTexture() {
-    const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 128;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#65696e';
-    ctx.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 2400; i++) {
-      const r = Math.random();
-      ctx.fillStyle = r < 0.3 ? '#4c4f54' : r < 0.65 ? '#7c8085' : '#8a8275';
-      ctx.fillRect(Math.random() * 128, Math.random() * 128, 2, 2);
-    }
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(1, 2);
-    return tex;
+    return this.pbr.ballast.map;
   }
 
   _createLampHaloTexture() {
@@ -200,19 +462,21 @@ export class RailwayRenderer3D {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('OO GAUGE • OAKWORTH CLUB', 256, 48);
-    return new THREE.CanvasTexture(c);
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
   }
 
   _createWoodFloorTexture() {
     const c = document.createElement('canvas');
     c.width = 256; c.height = 256;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#b88b5a';
+    ctx.fillStyle = '#9c7146';
     ctx.fillRect(0, 0, 256, 256);
     for (let y = 0; y < 256; y += 32) {
-      ctx.fillStyle = y % 64 === 0 ? '#ae8050' : '#bc905f';
+      ctx.fillStyle = y % 64 === 0 ? '#92673e' : '#a4794d';
       ctx.fillRect(0, y, 256, 30);
-      ctx.fillStyle = '#8a623a';
+      ctx.fillStyle = '#6f4c2b';
       ctx.fillRect(0, y + 30, 256, 2);
       const offset = (y / 32) % 2 === 0 ? 64 : 160;
       ctx.fillRect(offset, y, 2, 32);
@@ -221,6 +485,7 @@ export class RailwayRenderer3D {
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(10, 8);
+    tex.encoding = THREE.sRGBEncoding;
     return tex;
   }
 
@@ -500,7 +765,14 @@ export class RailwayRenderer3D {
     // Flock-Green Grass Mat (swaps to snow texture in Winter Snow mode)
     this.grassTex = this._createGrassTexture();
     this.snowGrassTex = this._createSnowGrassTexture();
-    this.grassMat = new THREE.MeshStandardMaterial({ map: this.grassTex, roughness: 0.92 });
+    this.grassMat = new THREE.MeshStandardMaterial({
+      map: this.grassTex,
+      bumpMap: this.grassBump,
+      bumpScale: 0.08,
+      roughness: 0.94,
+      metalness: 0.0,
+      envMapIntensity: 0.25
+    });
     const grass = new THREE.Mesh(new THREE.BoxGeometry(148, 0.2, 84), this.grassMat);
     grass.position.y = -0.05;
     grass.receiveShadow = true;
@@ -509,14 +781,20 @@ export class RailwayRenderer3D {
     // Goods Yard Concrete Pad
     const pad = new THREE.Mesh(
       new THREE.BoxGeometry(32.5, 0.12, 14.8),
-      new THREE.MeshStandardMaterial({ color: 0x7b7870, roughness: 0.85 })
+      new THREE.MeshStandardMaterial({
+        map: this.pbr.stone.map,
+        bumpMap: this.pbr.stone.bumpMap,
+        bumpScale: 0.04,
+        color: 0x8e8a80,
+        roughness: 0.88
+      })
     );
     pad.position.set(14.8, 0.05, 6.9);
     pad.receiveShadow = true;
     this.scene.add(pad);
 
     // Village Roadway (inside East loop, clear of all tracks)
-    const roadMat = new THREE.MeshStandardMaterial({ color: 0x46484c, roughness: 0.9 });
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x3b3d42, roughness: 0.92 });
     const road1 = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.08, 13.5), roadMat);
     road1.position.set(40.5, 0.04, 0);
     road1.receiveShadow = true;
@@ -524,10 +802,25 @@ export class RailwayRenderer3D {
   }
 
   _buildTracksAndStructures() {
-    const ballastMat = new THREE.MeshStandardMaterial({ map: this._createBallastTexture(), roughness: 0.94 });
-    const sleeperMat = new THREE.MeshStandardMaterial({ color: 0x33261d, roughness: 0.85 });
+    const ballastMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.ballast.map,
+      bumpMap: this.pbr.ballast.bumpMap,
+      bumpScale: 0.09,
+      roughness: 0.95
+    });
+    const sleeperMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.timber.map,
+      bumpMap: this.pbr.timber.bumpMap,
+      bumpScale: 0.05,
+      roughness: 0.86
+    });
     const sleeperGeo = new THREE.BoxGeometry(1.18, 0.06, 0.22);
-    const railMat = new THREE.MeshStandardMaterial({ color: 0xe6ecf2, metalness: 0.85, roughness: 0.18 });
+    const railMat = new THREE.MeshStandardMaterial({
+      color: 0xdde5ee,
+      metalness: 0.92,
+      roughness: 0.16,
+      envMapIntensity: 1.35
+    });
 
     for (const seg of this.network.segments.values()) {
       if (seg.isTurntableBridge) continue;
@@ -575,25 +868,101 @@ export class RailwayRenderer3D {
       }
     }
 
-    // 5-Arch Stone Viaduct
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8f8473, roughness: 0.9 });
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(30.5, 0.6, 2.2), stoneMat);
-    deck.position.set(-4.2, 3.65, -8.8);
-    deck.castShadow = true;
-    deck.receiveShadow = true;
-    this.scene.add(deck);
+    // 5-Arch Stone Viaduct with Extruded Semicircular Arches, Parapets & Pier Buttresses
+    const stoneMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.stone.map,
+      bumpMap: this.pbr.stone.bumpMap,
+      bumpScale: 0.12,
+      color: 0xb9ae9c,
+      roughness: 0.9
+    });
+    const copingMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.stone.map,
+      bumpMap: this.pbr.stone.bumpMap,
+      bumpScale: 0.06,
+      color: 0xcdc2b0,
+      roughness: 0.84
+    });
 
+    // Extruded 5-arch spandrel wall spanning X: -19.6 .. +11.1 (width 30.7, height 3.92)
+    const viaW = 30.7;
+    const viaH = 3.92;
+    const viaShape = new THREE.Shape();
+    viaShape.moveTo(0, 0);
+    viaShape.lineTo(0, viaH);
+    viaShape.lineTo(viaW, viaH);
+    viaShape.lineTo(viaW, 0);
+    // Cut 5 arched bays from right to left along the bottom edge
+    for (let i = 4; i >= 0; i--) {
+      const cx = 0.6 + (i + 0.5) * 5.9;
+      const r = 2.25;
+      const springY = 1.15;
+      viaShape.lineTo(cx + r, 0);
+      viaShape.lineTo(cx + r, springY);
+      viaShape.absarc(cx, springY, r, 0, Math.PI, false);
+      viaShape.lineTo(cx - r, 0);
+    }
+    viaShape.closePath();
+
+    const viaGeo = new THREE.ExtrudeGeometry(viaShape, {
+      depth: 2.1,
+      bevelEnabled: true,
+      bevelThickness: 0.06,
+      bevelSize: 0.05,
+      bevelSegments: 2
+    });
+    const viaMesh = new THREE.Mesh(viaGeo, stoneMat);
+    viaMesh.position.set(-19.6, 0, -9.85);
+    viaMesh.castShadow = true;
+    viaMesh.receiveShadow = true;
+    this.scene.add(viaMesh);
+
+    // Viaduct Stone Parapet Walls & Coping Stones along both sides of the track deck
+    for (const side of [-1.06, 1.06]) {
+      const parapet = new THREE.Mesh(new THREE.BoxGeometry(viaW + 0.2, 0.52, 0.22), stoneMat);
+      parapet.position.set(-4.25, 4.18, -8.8 + side);
+      parapet.castShadow = true;
+      parapet.receiveShadow = true;
+      this.scene.add(parapet);
+
+      const coping = new THREE.Mesh(new THREE.BoxGeometry(viaW + 0.3, 0.12, 0.30), copingMat);
+      coping.position.set(-4.25, 4.48, -8.8 + side);
+      coping.castShadow = true;
+      this.scene.add(coping);
+    }
+
+    // Pier Footings, Capitals & Projecting Cutwater Buttresses
     for (let i = 0; i <= 5; i++) {
-      const pier = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3.8, 2.1), stoneMat);
-      pier.position.set(-19 + i * 5.9, 1.85, -8.8);
-      pier.castShadow = true;
-      pier.receiveShadow = true;
-      this.scene.add(pier);
+      const px = -19.0 + i * 5.9;
+      const footing = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.38, 2.55), copingMat);
+      footing.position.set(px, 0.19, -8.8);
+      footing.castShadow = true;
+      footing.receiveShadow = true;
+      this.scene.add(footing);
+
+      const capital = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.22, 2.45), copingMat);
+      capital.position.set(px, 1.22, -8.8);
+      capital.castShadow = true;
+      this.scene.add(capital);
+
+      // Projecting vertical pilasters / buttresses on north & south faces
+      for (const side of [-1.18, 1.18]) {
+        const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.62, 3.85, 0.28), stoneMat);
+        pilaster.position.set(px, 1.92, -8.8 + side);
+        pilaster.castShadow = true;
+        this.scene.add(pilaster);
+      }
     }
 
     // Graduated Incline Piers & Ramp Support Deck under via_climb_w and via_desc_e
-    const inclinePierMat = new THREE.MeshStandardMaterial({ color: 0x9b9080, roughness: 0.88 });
-    const rampDeckMat = new THREE.MeshStandardMaterial({ color: 0x7c7365, roughness: 0.9 });
+    const inclinePierMat = stoneMat;
+    const rampDeckMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.stone.map,
+      bumpMap: this.pbr.stone.bumpMap,
+      bumpScale: 0.08,
+      color: 0x998f80,
+      roughness: 0.9
+    });
     for (const segId of ['via_climb_w', 'via_desc_e']) {
       const incSeg = this.network.segments.get(segId);
       if (!incSeg) continue;
@@ -654,7 +1023,7 @@ export class RailwayRenderer3D {
 
         const cap = new THREE.Mesh(
           new THREE.BoxGeometry(1.74, 0.18, 0.92),
-          stoneMat
+          copingMat
         );
         cap.position.y = pierH - 0.06;
         cap.castShadow = true;
@@ -663,7 +1032,7 @@ export class RailwayRenderer3D {
 
         const footing = new THREE.Mesh(
           new THREE.BoxGeometry(1.72, 0.14, 0.94),
-          stoneMat
+          copingMat
         );
         footing.position.y = 0.07;
         footing.castShadow = true;
@@ -674,7 +1043,7 @@ export class RailwayRenderer3D {
       }
     }
 
-    // Hillside Tunnel with Open Bore Cutout & Stone Portals (X: 10.5..19.0, Z: -8.8)
+    // Hillside Tunnel with Open Bore Cutout & Bevelled Stone Arch Portals (X: 10.5..19.0, Z: -8.8)
     const hillShape = new THREE.Shape();
     hillShape.moveTo(-5.4, 0);
     hillShape.quadraticCurveTo(-4.4, 5.2, 0, 7.0);
@@ -693,7 +1062,13 @@ export class RailwayRenderer3D {
     hillGeo.translate(0, 0, -4.25);
     const hill = new THREE.Mesh(
       hillGeo,
-      new THREE.MeshStandardMaterial({ color: 0x456b2e, roughness: 0.95 })
+      new THREE.MeshStandardMaterial({
+        map: this.grassTex,
+        bumpMap: this.grassBump,
+        bumpScale: 0.09,
+        color: 0x8ea47d,
+        roughness: 0.95
+      })
     );
     hill.rotation.y = Math.PI / 2;
     hill.position.set(14.75, 0, -8.8);
@@ -701,19 +1076,59 @@ export class RailwayRenderer3D {
     hill.receiveShadow = true;
     this.scene.add(hill);
 
-    // Stone Tunnel Portals at West (X=10.5) & East (X=19.0) mouths
-    const portalMat = new THREE.MeshStandardMaterial({ color: 0x7a7062, roughness: 0.85 });
+    // Bevelled Stone Arch Tunnel Portals with Keystone & Wing Buttresses at West (X=10.5) & East (X=19.0)
+    const portalMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.stone.map,
+      bumpMap: this.pbr.stone.bumpMap,
+      bumpScale: 0.14,
+      color: 0x9c907e,
+      roughness: 0.88
+    });
     for (const [px, py] of [[10.5, 3.96], [19.0, 3.24]]) {
-      for (const side of [-1.25, 1.25]) {
-        const pier = new THREE.Mesh(new THREE.BoxGeometry(0.65, py + 1.8, 0.65), portalMat);
-        pier.position.set(px, (py + 1.8) / 2, -8.8 + side);
-        pier.castShadow = true;
-        this.scene.add(pier);
+      const topH = py + 2.25;
+      const pShape = new THREE.Shape();
+      pShape.moveTo(-2.1, 0);
+      pShape.lineTo(-2.1, topH);
+      pShape.lineTo(2.1, topH);
+      pShape.lineTo(2.1, 0);
+      pShape.lineTo(1.12, 0);
+      pShape.lineTo(1.12, py + 0.85);
+      pShape.absarc(0, py + 0.85, 1.12, 0, Math.PI, false);
+      pShape.lineTo(-1.12, 0);
+      pShape.closePath();
+
+      const pGeo = new THREE.ExtrudeGeometry(pShape, {
+        depth: 0.65,
+        bevelEnabled: true,
+        bevelThickness: 0.08,
+        bevelSize: 0.06,
+        bevelSegments: 2
+      });
+      pGeo.translate(0, 0, -0.325);
+      const portalMesh = new THREE.Mesh(pGeo, portalMat);
+      portalMesh.rotation.y = Math.PI / 2;
+      portalMesh.position.set(px, 0, -8.8);
+      portalMesh.castShadow = true;
+      portalMesh.receiveShadow = true;
+      this.scene.add(portalMesh);
+
+      // Parapet coping & central keystone
+      const coping = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.22, 4.5), copingMat);
+      coping.position.set(px, topH + 0.12, -8.8);
+      coping.castShadow = true;
+      this.scene.add(coping);
+
+      const keystone = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.42, 0.36), copingMat);
+      keystone.position.set(px, py + 1.98, -8.8);
+      this.scene.add(keystone);
+
+      // Stepped side buttresses
+      for (const side of [-1.9, 1.9]) {
+        const buttress = new THREE.Mesh(new THREE.BoxGeometry(1.1, topH * 0.82, 0.55), stoneMat);
+        buttress.position.set(px, topH * 0.41, -8.8 + side);
+        buttress.castShadow = true;
+        this.scene.add(buttress);
       }
-      const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.75, 3.2), portalMat);
-      lintel.position.set(px, py + 1.95, -8.8);
-      lintel.castShadow = true;
-      this.scene.add(lintel);
     }
 
     // 3D Rotating Turntable
@@ -773,53 +1188,124 @@ export class RailwayRenderer3D {
   }
 
   _buildScenery() {
-    // 1. Main Central Station Platforms
+    // 1. Main Central Station Platforms (flagstone paving + white safety edging)
     // P1 sits between the Outer loop (Z=-21.8) and Circuit 3 (Z=-25.2). Keep it
-    // inside that 3.4-unit corridor so the platform never overhangs either
-    // track; the old 2.2-deep slab reached Z=-25.3 and clipped C3.
-    const platMat = new THREE.MeshStandardMaterial({ color: 0x999284, roughness: 0.85 });
-    const p1 = new THREE.Mesh(new THREE.BoxGeometry(36, 0.55, 1.4), platMat);
+    // inside that 3.4-unit corridor so the platform never overhangs either track.
+    const platTopMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.platform.map,
+      bumpMap: this.pbr.platform.bumpMap,
+      bumpScale: 0.05,
+      roughness: 0.86
+    });
+    const platSideMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.brick.map,
+      bumpMap: this.pbr.brick.bumpMap,
+      bumpScale: 0.06,
+      color: 0xa09585,
+      roughness: 0.9
+    });
+    const platMats = [platSideMat, platSideMat, platTopMat, platSideMat, platSideMat, platSideMat];
+
+    const p1 = new THREE.Mesh(new THREE.BoxGeometry(36, 0.55, 1.4), platMats);
     p1.position.set(0, 0.28, -23.5);
+    p1.castShadow = true;
     p1.receiveShadow = true;
     this.scene.add(p1);
 
-    const p2 = new THREE.Mesh(new THREE.BoxGeometry(23, 0.55, 1.4), platMat);
+    const p2 = new THREE.Mesh(new THREE.BoxGeometry(23, 0.55, 1.4), platMats);
     p2.position.set(0, 0.28, -16.6);
+    p2.castShadow = true;
     p2.receiveShadow = true;
     this.scene.add(p2);
 
-    // Station Building & Canopy. The building sits in the narrow corridor
-    // between Circuit 3 (Z=-25.2) and Circuit 4 (Z=-28.6); its 1.6-unit depth
-    // and 1.7-unit roof keep it clear of both ballast shoulders.
-    const stBldg = new THREE.Mesh(
-      new THREE.BoxGeometry(15, 2.2, 1.6),
-      new THREE.MeshStandardMaterial({ color: 0x8f4739, roughness: 0.8 })
-    );
+    // Station Building & Canopy (Victorian red brick + Welsh slate roof + cast-iron columns & benches)
+    const brickMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.brick.map,
+      bumpMap: this.pbr.brick.bumpMap,
+      bumpScale: 0.09,
+      roughness: 0.85
+    });
+    const stBldg = new THREE.Mesh(new THREE.BoxGeometry(15, 2.2, 1.6), brickMat);
     stBldg.position.set(-0.4, 1.35, -26.9);
     stBldg.castShadow = true;
+    stBldg.receiveShadow = true;
     this.scene.add(stBldg);
 
+    // Warm station building windows along south face
+    const stWinMat = new THREE.MeshBasicMaterial({ color: 0x2a2f36 });
+    this.cottageWindows.push(stWinMat);
+    for (const wx of [-5.2, -2.6, 2.6, 5.2]) {
+      const w = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.72, 1.66), stWinMat);
+      w.position.set(wx - 0.4, 1.45, -26.9);
+      this.scene.add(w);
+    }
+
     const roofShape = new THREE.Shape();
-    roofShape.moveTo(-0.85, 0);
-    roofShape.lineTo(0.85, 0);
-    roofShape.lineTo(0, 1.0);
+    roofShape.moveTo(-0.92, 0);
+    roofShape.lineTo(0.92, 0);
+    roofShape.lineTo(0, 1.05);
     roofShape.closePath();
     const stRoofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: 15.6, bevelEnabled: false });
     stRoofGeo.center();
-    const stRoofMat = new THREE.MeshStandardMaterial({ color: 0x3e4247, roughness: 0.8 });
-    this.snowRoofMats.push({ mat: stRoofMat, baseHex: 0x3e4247 });
+    const stRoofMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.slate.map,
+      bumpMap: this.pbr.slate.bumpMap,
+      bumpScale: 0.08,
+      color: 0xb6bec8,
+      roughness: 0.78
+    });
+    this.snowRoofMats.push({ mat: stRoofMat, baseHex: 0xb6bec8 });
     const stRoof = new THREE.Mesh(stRoofGeo, stRoofMat);
     stRoof.rotation.y = Math.PI / 2;
-    stRoof.position.set(-0.4, 2.45 + 0.5, -26.9);
+    stRoof.position.set(-0.4, 2.45 + 0.52, -26.9);
     stRoof.castShadow = true;
     this.scene.add(stRoof);
 
-    const canopyRoofMat = new THREE.MeshStandardMaterial({ color: 0xdad2c0, roughness: 0.6 });
-    this.snowRoofMats.push({ mat: canopyRoofMat, baseHex: 0xdad2c0 });
+    // Oakworth Platform 1 Canopy with Cast-Iron Support Columns, Valance & Wooden Benches
+    const canopyRoofMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.slate.map,
+      bumpMap: this.pbr.slate.bumpMap,
+      bumpScale: 0.05,
+      color: 0xd8d0be,
+      roughness: 0.65
+    });
+    this.snowRoofMats.push({ mat: canopyRoofMat, baseHex: 0xd8d0be });
     const canopy = new THREE.Mesh(new THREE.BoxGeometry(19.5, 0.14, 1.5), canopyRoofMat);
-    canopy.position.set(-0.2, 2.05, -23.5);
+    canopy.position.set(-0.2, 2.08, -23.5);
     canopy.castShadow = true;
     this.scene.add(canopy);
+
+    const ironColMat = new THREE.MeshStandardMaterial({ color: 0x264234, metalness: 0.45, roughness: 0.45 });
+    const valanceMat = new THREE.MeshStandardMaterial({ color: 0xf0e8d4, roughness: 0.65 });
+    for (const vz of [-0.74, 0.74]) {
+      const val = new THREE.Mesh(new THREE.BoxGeometry(19.5, 0.18, 0.05), valanceMat);
+      val.position.set(-0.2, 1.94, -23.5 + vz);
+      this.scene.add(val);
+    }
+    for (const cx of [-8.8, -4.5, 0, 4.5, 8.8]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 1.52, 8), ironColMat);
+      col.position.set(cx, 1.31, -23.5);
+      col.castShadow = true;
+      this.scene.add(col);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.18, 8), ironColMat);
+      base.position.set(cx, 0.64, -23.5);
+      this.scene.add(base);
+    }
+
+    // Wooden Platform Benches on Oakworth P1 & P2
+    const benchWoodMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.timber.map,
+      color: 0x9c6a3e,
+      roughness: 0.78
+    });
+    for (const [bx, bz] of [[-6.5, -23.5], [2.4, -23.5], [-4.5, -16.6], [4.2, -16.6]]) {
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 0.34), benchWoodMat);
+      seat.position.set(bx, 0.76, bz);
+      this.scene.add(seat);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.24, 0.06), benchWoodMat);
+      back.position.set(bx, 0.9, bz - 0.14);
+      this.scene.add(back);
+    }
 
     // Animated Oakworth Station Clock (mounted on the building's south face,
     // clear of the Circuit 3 ballast shoulder)
@@ -862,29 +1348,44 @@ export class RailwayRenderer3D {
     }
 
     // 2. Brick Engine Shed (open-front facing turntable, clear of West curve) & Water Tower
-    const shedBrickMat = new THREE.MeshStandardMaterial({ color: 0x783b30, roughness: 0.85 });
+    const shedBrickMat = brickMat;
     const shedBack = new THREE.Mesh(new THREE.BoxGeometry(0.4, 2.5, 7.2), shedBrickMat);
     shedBack.position.set(-44.6, 1.25, 4.0);
     shedBack.castShadow = true;
+    shedBack.receiveShadow = true;
     this.scene.add(shedBack);
 
     for (const sz of [0.55, 7.45]) {
       const sideWall = new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.5, 0.35), shedBrickMat);
       sideWall.position.set(-41.6, 1.25, sz);
       sideWall.castShadow = true;
+      sideWall.receiveShadow = true;
       this.scene.add(sideWall);
     }
 
-    const shedRoofMat = new THREE.MeshStandardMaterial({ color: 0x3a3e42, roughness: 0.8 });
-    this.snowRoofMats.push({ mat: shedRoofMat, baseHex: 0x3a3e42 });
+    const shedRoofMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.slate.map,
+      bumpMap: this.pbr.slate.bumpMap,
+      bumpScale: 0.08,
+      color: 0xa4acb6,
+      roughness: 0.78
+    });
+    this.snowRoofMats.push({ mat: shedRoofMat, baseHex: 0xa4acb6 });
     const shedRoof = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.35, 7.6), shedRoofMat);
     shedRoof.position.set(-41.6, 2.65, 4.0);
     shedRoof.castShadow = true;
     this.scene.add(shedRoof);
 
     const tower = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.1, 1.1, 3.2, 14),
-      new THREE.MeshStandardMaterial({ color: 0x454a52, roughness: 0.7 })
+      new THREE.CylinderGeometry(1.1, 1.1, 3.2, 16),
+      new THREE.MeshStandardMaterial({
+        map: this.pbr.stone.map,
+        bumpMap: this.pbr.stone.bumpMap,
+        bumpScale: 0.08,
+        color: 0x5d646d,
+        roughness: 0.72,
+        metalness: 0.2
+      })
     );
     tower.position.set(-34.5, 1.6, -1.6);
     tower.castShadow = true;
@@ -895,7 +1396,13 @@ export class RailwayRenderer3D {
     // Interactive Coal Stage / Loader near Goods Shed
     const coalTower = new THREE.Mesh(
       new THREE.BoxGeometry(2.1, 2.8, 2.1),
-      new THREE.MeshStandardMaterial({ color: 0x3b3836, roughness: 0.9 })
+      new THREE.MeshStandardMaterial({
+        map: this.pbr.timber.map,
+        bumpMap: this.pbr.timber.bumpMap,
+        bumpScale: 0.08,
+        color: 0x4b4642,
+        roughness: 0.9
+      })
     );
     coalTower.position.set(29.2, 1.4, -2.0);
     coalTower.castShadow = true;
@@ -910,32 +1417,46 @@ export class RailwayRenderer3D {
     coalHeap.position.set(29.2, 3.1, -2.0);
     this.scene.add(coalHeap);
 
-    // 3. Goods Shed
+    // 3. Goods Shed (stone & slate)
     const gshed = new THREE.Mesh(
       new THREE.BoxGeometry(8.2, 2.2, 2.6),
-      new THREE.MeshStandardMaterial({ color: 0x68736c, roughness: 0.8 })
+      new THREE.MeshStandardMaterial({
+        map: this.pbr.stone.map,
+        bumpMap: this.pbr.stone.bumpMap,
+        bumpScale: 0.08,
+        color: 0x89928b,
+        roughness: 0.85
+      })
     );
     gshed.position.set(23.1, 1.1, -2.0);
     gshed.castShadow = true;
+    gshed.receiveShadow = true;
     this.scene.add(gshed);
 
     // 4. Village High Street Cottages & Red Phone Box (inside East loop, clear of tracks)
     const cottages = [
-      { x: 36.2, z: -3.8, w: 3.2, d: 2.5, h: 2.0, wall: 0xe8dec8, roof: 0x8f3d2e },
-      { x: 36.2, z: 2.8, w: 3.4, d: 2.6, h: 2.2, wall: 0xd9c8a9, roof: 0x4a4e54 },
-      { x: 44.8, z: -3.4, w: 3.4, d: 2.8, h: 2.3, wall: 0xe6d8be, roof: 0x7a3328 },
-      { x: 44.8, z: 3.0, w: 3.4, d: 2.8, h: 2.4, wall: 0xc96f4b, roof: 0x3d4147 }
+      { x: 36.2, z: -3.8, w: 3.2, d: 2.5, h: 2.0, wall: 0xe8dec8, roof: 0x9c493a },
+      { x: 36.2, z: 2.8, w: 3.4, d: 2.6, h: 2.2, wall: 0xd9c8a9, roof: 0x9aa2ac },
+      { x: 44.8, z: -3.4, w: 3.4, d: 2.8, h: 2.3, wall: 0xe6d8be, roof: 0x8a3d30 },
+      { x: 44.8, z: 3.0, w: 3.4, d: 2.8, h: 2.4, wall: 0xc96f4b, roof: 0x8c949e }
     ];
     for (const c of cottages) {
       const box = new THREE.Mesh(
         new THREE.BoxGeometry(c.w, c.h, c.d),
-        new THREE.MeshStandardMaterial({ color: c.wall, roughness: 0.85 })
+        new THREE.MeshStandardMaterial({ color: c.wall, roughness: 0.86 })
       );
       box.position.set(c.x, c.h / 2, c.z);
       box.castShadow = true;
+      box.receiveShadow = true;
       this.scene.add(box);
 
-      const roofMat = new THREE.MeshStandardMaterial({ color: c.roof, roughness: 0.8 });
+      const roofMat = new THREE.MeshStandardMaterial({
+        map: this.pbr.slate.map,
+        bumpMap: this.pbr.slate.bumpMap,
+        bumpScale: 0.06,
+        color: c.roof,
+        roughness: 0.8
+      });
       this.snowRoofMats.push({ mat: roofMat, baseHex: c.roof });
       const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(c.w, c.d) * 0.78, 1.3, 4), roofMat);
       roof.rotation.y = Math.PI / 4;
@@ -953,7 +1474,7 @@ export class RailwayRenderer3D {
     // Red K6 Telephone Box
     const phoneBox = new THREE.Mesh(
       new THREE.BoxGeometry(0.65, 1.45, 0.65),
-      new THREE.MeshStandardMaterial({ color: 0xc4211d })
+      new THREE.MeshPhysicalMaterial({ color: 0xb81d18, roughness: 0.25, clearcoat: 0.7, clearcoatRoughness: 0.2 })
     );
     phoneBox.position.set(38.9, 0.72, -0.4);
     phoneBox.castShadow = true;
@@ -961,10 +1482,17 @@ export class RailwayRenderer3D {
 
     // 4B. THREE NEW STATIONS (South Central on C3, North Parkway on C4, Southgate on C5)
     // All platforms and buildings are strictly clear of every track (>= 0.6 units clearance)
-    const newPlatMat = new THREE.MeshStandardMaterial({ color: 0xbcb6aa, roughness: 0.85 });
-    const canopyMat = new THREE.MeshStandardMaterial({ color: 0x2d4a3a, roughness: 0.75 });
-    this.snowRoofMats.push({ mat: canopyMat, baseHex: 0x2d4a3a });
-    const shelterGlassMat = new THREE.MeshStandardMaterial({ color: 0xd8e8f0, roughness: 0.3, metalness: 0.1 });
+    const newPlatMat = platMats;
+    const canopyMat = new THREE.MeshStandardMaterial({ color: 0x244233, roughness: 0.68, metalness: 0.15 });
+    this.snowRoofMats.push({ mat: canopyMat, baseHex: 0x244233 });
+    const shelterGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0xcfe4f0,
+      roughness: 0.15,
+      metalness: 0.1,
+      clearcoat: 0.8,
+      transparent: true,
+      opacity: 0.72
+    });
 
     // Station 2: South Central (Island platform between Outer Z=21.8 and C3 Z=25.2 -> centered Z=23.5)
     const scPlat = new THREE.Mesh(new THREE.BoxGeometry(22.0, 0.42, 1.12), newPlatMat);
@@ -995,22 +1523,25 @@ export class RailwayRenderer3D {
     npCanopy.castShadow = true;
     this.scene.add(npCanopy);
     for (const px of [-4.0, 0, 4.0]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.35, 6), canopyMat);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.35, 8), canopyMat);
       post.position.set(px, 1.05, -30.3);
       this.scene.add(post);
     }
 
-    const npBldg = new THREE.Mesh(
-      new THREE.BoxGeometry(11.5, 2.3, 2.6),
-      new THREE.MeshStandardMaterial({ color: 0x9c553b, roughness: 0.85 })
-    );
+    const npBldg = new THREE.Mesh(new THREE.BoxGeometry(11.5, 2.3, 2.6), brickMat);
     npBldg.position.set(0, 1.15, -36.5);
     npBldg.castShadow = true;
     npBldg.receiveShadow = true;
     this.scene.add(npBldg);
 
-    const npRoofMat = new THREE.MeshStandardMaterial({ color: 0x3b4046, roughness: 0.8 });
-    this.snowRoofMats.push({ mat: npRoofMat, baseHex: 0x3b4046 });
+    const npRoofMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.slate.map,
+      bumpMap: this.pbr.slate.bumpMap,
+      bumpScale: 0.08,
+      color: 0xa4acb6,
+      roughness: 0.78
+    });
+    this.snowRoofMats.push({ mat: npRoofMat, baseHex: 0xa4acb6 });
     const npRoof = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.35, 3.0), npRoofMat);
     npRoof.position.set(0, 2.45, -36.5);
     npRoof.castShadow = true;
@@ -1025,23 +1556,23 @@ export class RailwayRenderer3D {
 
     const sgBldg = new THREE.Mesh(
       new THREE.BoxGeometry(12.0, 2.2, 2.5),
-      new THREE.MeshStandardMaterial({ color: 0xe6dfd0, roughness: 0.8 })
+      new THREE.MeshStandardMaterial({ color: 0xdcd5c5, roughness: 0.82 })
     );
     sgBldg.position.set(0, 1.1, 36.8);
     sgBldg.castShadow = true;
     sgBldg.receiveShadow = true;
     this.scene.add(sgBldg);
 
-    const sgCanopyMat = new THREE.MeshStandardMaterial({ color: 0x1e4d7a, roughness: 0.65 });
-    this.snowRoofMats.push({ mat: sgCanopyMat, baseHex: 0x1e4d7a });
+    const sgCanopyMat = new THREE.MeshStandardMaterial({ color: 0x1b456e, roughness: 0.55, metalness: 0.2 });
+    this.snowRoofMats.push({ mat: sgCanopyMat, baseHex: 0x1b456e });
     const sgCanopy = new THREE.Mesh(new THREE.BoxGeometry(13.0, 0.24, 3.6), sgCanopyMat);
     sgCanopy.position.set(0, 2.3, 35.8);
     sgCanopy.castShadow = true;
     this.scene.add(sgCanopy);
 
-    // Platform Lamp Posts + Warm Night Halo Sprites & Trackside Relay Cabinets / Mileposts
+    // Platform Lamp Posts + Cast-Iron Hoods & Warm Night Halo Sprites
     const haloTex = this._createLampHaloTexture();
-    const lampPostMat = new THREE.MeshStandardMaterial({ color: 0x202428, roughness: 0.5 });
+    const lampPostMat = new THREE.MeshStandardMaterial({ color: 0x1d2226, metalness: 0.65, roughness: 0.35 });
     const lampPostCoords = [
       [-14, -23.8], [0, -23.8], [14, -23.8],
       [-7.5, 23.5], [7.5, 23.5],
@@ -1049,30 +1580,40 @@ export class RailwayRenderer3D {
       [-8.0, 34.2], [8.0, 34.2]
     ];
     for (const [lx, lz] of lampPostCoords) {
-      const lp = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.9, 6), lampPostMat);
-      lp.position.set(lx, 1.25, lz);
+      const lpBase = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.35, 8), lampPostMat);
+      lpBase.position.set(lx, 0.55, lz);
+      this.scene.add(lpBase);
+
+      const lp = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.068, 1.85, 8), lampPostMat);
+      lp.position.set(lx, 1.32, lz);
+      lp.castShadow = true;
       this.scene.add(lp);
+
+      const hood = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.16, 8), lampPostMat);
+      hood.position.set(lx, 2.38, lz);
+      this.scene.add(hood);
+
       const bulbMat = new THREE.MeshBasicMaterial({ color: 0x8a8c88 });
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), bulbMat);
-      bulb.position.set(lx, 2.25, lz);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), bulbMat);
+      bulb.position.set(lx, 2.23, lz);
       this.scene.add(bulb);
       this.lampBulbMats.push(bulbMat);
 
       const halo = new THREE.Sprite(new THREE.SpriteMaterial({
         map: haloTex,
         transparent: true,
-        opacity: 0.85,
+        opacity: 0.9,
         depthWrite: false,
         blending: THREE.AdditiveBlending
       }));
-      halo.position.set(lx, 2.25, lz);
-      halo.scale.set(2.8, 2.8, 1);
+      halo.position.set(lx, 2.23, lz);
+      halo.scale.set(3.2, 3.2, 1);
       halo.visible = false;
       this.scene.add(halo);
       this.lampHalos.push(halo);
     }
 
-    const relayMat = new THREE.MeshStandardMaterial({ color: 0x5c6369, roughness: 0.7 });
+    const relayMat = new THREE.MeshStandardMaterial({ color: 0x5c6369, metalness: 0.3, roughness: 0.65 });
     const relayGeo = new THREE.BoxGeometry(0.85, 0.75, 0.55);
     for (const [rx, rz] of [[-24, -23.4], [24, -23.4], [-26, 20.1], [22, 16.8], [-33.0, 9.8]]) {
       const cab = new THREE.Mesh(relayGeo, relayMat);
@@ -1089,7 +1630,7 @@ export class RailwayRenderer3D {
       this.scene.add(mp);
     }
 
-    // 5. Scatter-Foam Trees (all strictly clear of all 5 railway circuits)
+    // 5. Organic Multi-Cluster Trees with Bark-Textured Trunks (strictly clear of all 5 circuits)
     const treeCoords = [
       [-102, -72, 1.6], [-72, -88, 1.4], [-108, -28, 1.3],
       [1302, -72, 1.6], [1272, -88, 1.4], [1310, -24, 1.3],
@@ -1097,25 +1638,57 @@ export class RailwayRenderer3D {
       [-102, 672, 1.6], [-70, 688, 1.4], [-108, 628, 1.3],
       [355, 226, 1.3], [148, 185, 1.4], [955, 225, 1.3], [955, 375, 1.3]
     ];
-    const trunkMat = new THREE.MeshLambertMaterial({ color: 0x4f3520 });
+    const trunkMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.bark.map,
+      bumpMap: this.pbr.bark.bumpMap,
+      bumpScale: 0.08,
+      roughness: 0.92
+    });
     const leafMats = [
-      new THREE.MeshStandardMaterial({ color: 0x2f5e24, roughness: 0.9 }),
-      new THREE.MeshStandardMaterial({ color: 0x3b702c, roughness: 0.9 }),
-      new THREE.MeshStandardMaterial({ color: 0x4a8037, roughness: 0.9 })
+      new THREE.MeshStandardMaterial({ color: 0x264b1e, roughness: 0.92, envMapIntensity: 0.22 }),
+      new THREE.MeshStandardMaterial({ color: 0x345e25, roughness: 0.90, envMapIntensity: 0.22 }),
+      new THREE.MeshStandardMaterial({ color: 0x456e2f, roughness: 0.88, envMapIntensity: 0.22 })
     ];
     this.leafMaterials = leafMats;
+
+    const clusterOffsets = [
+      [0, 0.45, 0, 0.78],
+      [-0.52, -0.05, 0.34, 0.64],
+      [0.54, 0.02, 0.28, 0.62],
+      [0.12, 0.06, -0.52, 0.66],
+      [-0.28, 0.28, -0.25, 0.56]
+    ];
     treeCoords.forEach(([tx, ty, r], idx) => {
       const p = to3D(tx, ty, 0);
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 1.4, 6), trunkMat);
-      trunk.position.set(p.x, 0.7, p.z);
+      const trunkH = 1.35 + (idx % 3) * 0.22;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, trunkH, 8), trunkMat);
+      trunk.position.set(p.x, trunkH * 0.5, p.z);
+      trunk.castShadow = true;
+      trunk.receiveShadow = true;
       this.scene.add(trunk);
 
-      const foliage = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), leafMats[idx % 3]);
-      foliage.position.set(p.x, 1.4 + r * 0.7, p.z);
-      foliage.castShadow = true;
-      foliage.userData = { baseX: p.x, phase: idx * 1.1 };
-      this.scene.add(foliage);
-      this.treeFoliage.push(foliage);
+      // Multi-cluster organic canopy with deterministic per-tree rotation & scale jitter
+      const canopyGrp = new THREE.Group();
+      canopyGrp.position.set(p.x, trunkH + r * 0.52, p.z);
+      canopyGrp.rotation.y = idx * 1.37;
+      clusterOffsets.forEach(([ox, oy, oz, sr], ci) => {
+        const subGeo = new THREE.DodecahedronGeometry(r * sr, 1);
+        const leaf = new THREE.Mesh(subGeo, leafMats[(idx + ci) % 3]);
+        const jx = Math.sin(idx * 3.1 + ci * 1.7) * 0.14;
+        const jz = Math.cos(idx * 2.3 + ci * 2.1) * 0.14;
+        leaf.position.set(ox * r + jx, oy * r, oz * r + jz);
+        leaf.scale.set(
+          1 + Math.sin(idx + ci) * 0.14,
+          0.86 + Math.cos(idx * 1.7 + ci) * 0.12,
+          1 + Math.cos(idx + ci * 1.3) * 0.14
+        );
+        leaf.castShadow = true;
+        leaf.receiveShadow = true;
+        canopyGrp.add(leaf);
+      });
+      canopyGrp.userData = { baseX: p.x, phase: idx * 1.1 };
+      this.scene.add(canopyGrp);
+      this.treeFoliage.push(canopyGrp);
     });
 
     // 5B. Rippling River under the 5-Arch Stone Viaduct
@@ -1477,22 +2050,209 @@ export class RailwayRenderer3D {
     }
   }
 
+  _initRollingStockAssets() {
+    // Shared reusable procedural geometries & PBR materials for OO-gauge rolling stock
+    // 1. Turned Steam Chimney (LatheGeometry with flared lip)
+    const chimPts = [
+      new THREE.Vector2(0.17, 0.0),
+      new THREE.Vector2(0.15, 0.06),
+      new THREE.Vector2(0.115, 0.14),
+      new THREE.Vector2(0.12, 0.34),
+      new THREE.Vector2(0.165, 0.42),
+      new THREE.Vector2(0.155, 0.45),
+      new THREE.Vector2(0.095, 0.45),
+      new THREE.Vector2(0.095, 0.32)
+    ];
+    const chimneyGeo = new THREE.LatheGeometry(chimPts, 16);
+
+    // 2. Turned Brass Steam Dome (LatheGeometry)
+    const domePts = [
+      new THREE.Vector2(0.24, 0.0),
+      new THREE.Vector2(0.22, 0.06),
+      new THREE.Vector2(0.19, 0.18),
+      new THREE.Vector2(0.15, 0.27),
+      new THREE.Vector2(0.08, 0.32),
+      new THREE.Vector2(0.0, 0.34)
+    ];
+    const domeGeo = new THREE.LatheGeometry(domePts, 16);
+
+    // 3. Turned Brass Safety Valve Bonnet (LatheGeometry)
+    const valvePts = [
+      new THREE.Vector2(0.11, 0.0),
+      new THREE.Vector2(0.09, 0.08),
+      new THREE.Vector2(0.075, 0.2),
+      new THREE.Vector2(0.095, 0.24),
+      new THREE.Vector2(0.04, 0.27),
+      new THREE.Vector2(0.0, 0.27)
+    ];
+    const safetyValveGeo = new THREE.LatheGeometry(valvePts, 12);
+
+    // 4. Sprung Buffer (LatheGeometry rotated along +X)
+    const bufPts = [
+      new THREE.Vector2(0.075, 0.0),
+      new THREE.Vector2(0.065, 0.06),
+      new THREE.Vector2(0.038, 0.11),
+      new THREE.Vector2(0.038, 0.19),
+      new THREE.Vector2(0.092, 0.205),
+      new THREE.Vector2(0.092, 0.225),
+      new THREE.Vector2(0.0, 0.225)
+    ];
+    const bufferGeo = new THREE.LatheGeometry(bufPts, 12);
+    bufferGeo.rotateZ(-Math.PI / 2);
+
+    // 5. Roof Torpedo Ventilator
+    const ventGeo = new THREE.CylinderGeometry(0.07, 0.04, 0.08, 8);
+
+    // 6. Shared PBR materials
+    const chassisMat = new THREE.MeshStandardMaterial({
+      color: 0x16181b,
+      metalness: 0.48,
+      roughness: 0.66
+    });
+    const smokeboxMat = new THREE.MeshStandardMaterial({
+      color: 0x15171a,
+      metalness: 0.42,
+      roughness: 0.48
+    });
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: 0xdcb444,
+      metalness: 0.92,
+      roughness: 0.18,
+      envMapIntensity: 1.4
+    });
+    const steelMat = new THREE.MeshStandardMaterial({
+      color: 0xd4dce4,
+      metalness: 0.88,
+      roughness: 0.20,
+      envMapIntensity: 1.3
+    });
+    const bufferBeamMat = new THREE.MeshPhysicalMaterial({
+      color: 0xb81f1b,
+      metalness: 0.1,
+      roughness: 0.28,
+      clearcoat: 0.75,
+      clearcoatRoughness: 0.18
+    });
+    const darkGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0x111924,
+      metalness: 0.15,
+      roughness: 0.08,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06
+    });
+    const gangwayMat = new THREE.MeshStandardMaterial({
+      color: 0x1d1e21,
+      roughness: 0.92
+    });
+    const coalMat = new THREE.MeshStandardMaterial({
+      color: 0x141518,
+      roughness: 0.94,
+      metalness: 0.12
+    });
+
+    this.rs = {
+      chimneyGeo,
+      domeGeo,
+      safetyValveGeo,
+      bufferGeo,
+      ventGeo,
+      chassisMat,
+      smokeboxMat,
+      brassMat,
+      steelMat,
+      bufferBeamMat,
+      darkGlassMat,
+      gangwayMat,
+      coalMat
+    };
+  }
+
+  _makeEnamelMat(colorHex, roughness = 0.26) {
+    return new THREE.MeshPhysicalMaterial({
+      color: colorHex,
+      metalness: 0.12,
+      roughness,
+      clearcoat: 0.75,
+      clearcoatRoughness: 0.18
+    });
+  }
+
+  _makeCurvedRoofGeo(length, width, archH = 0.22) {
+    const hw = width * 0.5;
+    const s = new THREE.Shape();
+    s.moveTo(-hw, 0);
+    s.quadraticCurveTo(0, archH * 2, hw, 0);
+    s.lineTo(hw, -0.04);
+    s.lineTo(-hw, -0.04);
+    s.closePath();
+    const geo = new THREE.ExtrudeGeometry(s, {
+      depth: length,
+      bevelEnabled: true,
+      bevelThickness: 0.03,
+      bevelSize: 0.02,
+      bevelSegments: 2
+    });
+    geo.translate(0, 0, -length * 0.5);
+    geo.rotateY(Math.PI / 2);
+    return geo;
+  }
+
+  _addBuffers(g, L, W, { frontRed = true, rearRed = false } = {}) {
+    const beamH = 0.28;
+    const beamY = 0.48;
+    const frontBeam = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, beamH, W + 0.06),
+      frontRed ? this.rs.bufferBeamMat : this.rs.chassisMat
+    );
+    frontBeam.position.set(L * 0.5 + 0.02, beamY, 0);
+    g.add(frontBeam);
+
+    const rearBeam = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, beamH, W + 0.06),
+      rearRed ? this.rs.bufferBeamMat : this.rs.chassisMat
+    );
+    rearBeam.position.set(-L * 0.5 - 0.02, beamY, 0);
+    g.add(rearBeam);
+
+    for (const sx of [-1, 1]) {
+      for (const bz of [-0.34, 0.34]) {
+        const buf = new THREE.Mesh(this.rs.bufferGeo, this.rs.steelMat);
+        buf.position.set(sx * (L * 0.5 + 0.04), beamY, bz);
+        if (sx < 0) buf.rotation.y = Math.PI;
+        g.add(buf);
+      }
+    }
+  }
+
   _addWheels(g, v, L) {
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0xbfc5cc, metalness: 0.75, roughness: 0.25 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x202225, roughness: 0.7 });
-    const hubColor = v.kind === 'loco_a3' ? 0x3b8c36 : v.kind === 'loco_a4' ? 0xa82420 : v.kind === 'loco_08' ? 0x1f4d32 : 0x26292e;
-    const hubMat = new THREE.MeshStandardMaterial({ color: hubColor, roughness: 0.5 });
+    const rimMat = this.rs.steelMat;
+    const darkMat = this.rs.chassisMat;
+    const hubColor =
+      v.kind === 'loco_a3' ? 0x2f7a2c :
+      v.kind === 'loco_a4' ? 0xa82420 :
+      v.kind === 'loco_gwr' ? 0x184225 :
+      v.kind === 'loco_08' ? 0x1a442b : 0x22252a;
+    const hubMat = this._makeEnamelMat(hubColor, 0.35);
 
     const addWheelSet = (wx, r) => {
       for (const wz of [-0.36, 0.36]) {
-        const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.1, 12), rimMat);
+        const cy = 0.26 + (r - 0.16) * 0.35;
+        // Steel wheel tire
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.09, 16), rimMat);
         w.rotation.x = Math.PI / 2;
-        w.position.set(wx, 0.26 + (r - 0.16) * 0.35, wz);
+        w.position.set(wx, cy, wz);
         g.add(w);
 
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.72, r * 0.72, 0.12, 10), hubMat);
+        // Inner wheel flange (slightly larger radius on inner rail face)
+        const flange = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.12, r * 1.12, 0.025, 16), rimMat);
+        flange.rotation.x = Math.PI / 2;
+        flange.position.set(wx, cy, wz * 0.88);
+        g.add(flange);
+
+        // Painted wheel centre / boss
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.72, r * 0.72, 0.11, 12), hubMat);
         hub.rotation.x = Math.PI / 2;
-        hub.position.copy(w.position);
+        hub.position.set(wx, cy, wz);
         g.add(hub);
       }
     };
@@ -1507,7 +2267,7 @@ export class RailwayRenderer3D {
       addWheelSet(-L * 0.24, 0.26);
       addWheelSet(-L * 0.40, 0.16);
       for (const wz of [-0.43, 0.43]) {
-        const rod = new THREE.Mesh(new THREE.BoxGeometry(L * 0.36, 0.06, 0.04), rimMat);
+        const rod = new THREE.Mesh(new THREE.BoxGeometry(L * 0.36, 0.055, 0.035), rimMat);
         rod.position.set(-L * 0.08, 0.28, wz);
         rod.userData = { baseX: -L * 0.08, baseY: 0.28, radius: 0.07 };
         g.add(rod);
@@ -1525,39 +2285,51 @@ export class RailwayRenderer3D {
       addWheelSet(0, 0.21);
       addWheelSet(-L * 0.28, 0.21);
       for (const wz of [-0.43, 0.43]) {
-        const rod = new THREE.Mesh(new THREE.BoxGeometry(L * 0.6, 0.06, 0.04), rimMat);
+        const rod = new THREE.Mesh(new THREE.BoxGeometry(L * 0.6, 0.055, 0.035), rimMat);
         rod.position.set(0, 0.27, wz);
         rod.userData = { baseX: 0, baseY: 0.27, radius: 0.06 };
         g.add(rod);
         g.userData.rods.push(rod);
       }
     } else if (v.kind === 'loco_47' || v.kind === 'loco_55' || v.kind === 'loco_hst' || v.kind === 'coach_pullman' || v.kind === 'coach_teak' || v.kind === 'coach_br' || v.kind === 'coach_gwr' || v.kind === 'coach_hst') {
-      // Twin 4-wheel bogies with dark sideframes
+      // Twin 4-wheel bogies with detailed dark sideframes & axleboxes
       for (const bx of [-L * 0.32, L * 0.32]) {
         addWheelSet(bx - 0.26, 0.16);
         addWheelSet(bx + 0.26, 0.16);
-        for (const wz of [-0.42, 0.42]) {
-          const sf = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.14, 0.06), darkMat);
+        for (const wz of [-0.43, 0.43]) {
+          const sf = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.14, 0.065), darkMat);
           sf.position.set(bx, 0.28, wz);
           g.add(sf);
+          for (const ax of [-0.26, 0.26]) {
+            const box = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.09), darkMat);
+            box.position.set(bx + ax, 0.27, wz);
+            g.add(box);
+          }
         }
       }
     } else if (v.kind === 'tender_a3' || v.kind === 'tender_a4' || v.kind === 'tender_gwr') {
-      // 6-wheel tender
+      // 6-wheel tender with axleboxes
       addWheelSet(L * 0.30, 0.17);
       addWheelSet(0, 0.17);
       addWheelSet(-L * 0.30, 0.17);
     } else if (v.kind === 'loco_gwr') {
-      // 4-6-0 GWR King Class steam wheels & coupling rods
+      // 4-6-0 GWR King Class steam wheels & animated coupling rods
       addWheelSet(L * 0.37, 0.14);
       addWheelSet(L * 0.18, 0.23);
       addWheelSet(0, 0.23);
       addWheelSet(-L * 0.18, 0.23);
       for (const wz of [-0.44, 0.44]) {
-        const rod = new THREE.Mesh(new THREE.BoxGeometry(L * 0.42, 0.06, 0.04), rimMat);
+        const rod = new THREE.Mesh(new THREE.BoxGeometry(L * 0.42, 0.055, 0.035), rimMat);
         rod.position.set(0, 0.28, wz);
+        rod.userData = { baseX: 0, baseY: 0.28, radius: 0.06 };
         g.add(rod);
+        g.userData.rods.push(rod);
       }
+      const fbMat = new THREE.MeshBasicMaterial({ color: 0xff6a1a });
+      const fb = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.36, 0.5), fbMat);
+      fb.position.set(-L * 0.24, 0.92, 0);
+      g.add(fb);
+      this.fireboxLights.push(fbMat);
     } else {
       // 4-wheel goods wagons & brake vans
       addWheelSet(L * 0.28, 0.16);
@@ -1572,171 +2344,442 @@ export class RailwayRenderer3D {
     const L = v.length * S;
     const W = 1.05;
 
-    // Chassis
+    // Weathered Metallic Chassis & Underframe
     const chassis = new THREE.Mesh(
       new THREE.BoxGeometry(L, 0.22, W),
-      new THREE.MeshStandardMaterial({ color: 0x1a1c1e, roughness: 0.7 })
+      this.rs.chassisMat
     );
     chassis.position.y = 0.48;
     chassis.castShadow = true;
+    chassis.receiveShadow = true;
     g.add(chassis);
 
     this._addWheels(g, v, L);
+    this._addBuffers(g, L, W, {
+      frontRed: v.kind.startsWith('loco_'),
+      rearRed: v.kind.startsWith('loco_47') || v.kind.startsWith('loco_55') || v.kind === 'loco_08' || v.kind.startsWith('tender_')
+    });
 
     if (v.kind === 'loco_a3' || v.kind === 'loco_gwr') {
-      const locoCol = v.kind === 'loco_gwr' ? 0x1d4d2c : 0x3b8c36;
-      // Boiler
+      const locoCol = v.kind === 'loco_gwr' ? 0x174526 : 0x2f7d2b;
+      const bodyMat = this._makeEnamelMat(locoCol, 0.24);
+
+      // Running Plate (Footplate) with livery lining edge
+      const footplate = new THREE.Mesh(new THREE.BoxGeometry(L * 0.98, 0.08, W + 0.08), this.rs.chassisMat);
+      footplate.position.set(0, 0.62, 0);
+      footplate.castShadow = true;
+      g.add(footplate);
+
+      // Enamelled Cylindrical Boiler
+      const boilerLen = L * 0.56;
       const boiler = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.46, 0.46, L * 0.65, 14),
-        new THREE.MeshStandardMaterial({ color: locoCol, roughness: 0.45 })
+        new THREE.CylinderGeometry(0.45, 0.47, boilerLen, 20),
+        bodyMat
       );
       boiler.rotation.z = Math.PI / 2;
-      boiler.position.set(L * 0.08, 1.02, 0);
+      boiler.position.set(L * 0.06, 1.06, 0);
       boiler.castShadow = true;
       g.add(boiler);
 
-      // Smokebox
+      // Brass/Gold Boiler Bands
+      for (const bx of [-0.14, 0.04, 0.22]) {
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.468, 0.468, 0.04, 20), this.rs.brassMat);
+        band.rotation.z = Math.PI / 2;
+        band.position.set(L * bx, 1.06, 0);
+        g.add(band);
+      }
+
+      // Black Smokebox + Front Door Ring & Dart
       const smokebox = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.47, 0.47, L * 0.22, 14),
-        new THREE.MeshStandardMaterial({ color: 0x16181a, roughness: 0.6 })
+        new THREE.CylinderGeometry(0.47, 0.47, L * 0.22, 20),
+        this.rs.smokeboxMat
       );
       smokebox.rotation.z = Math.PI / 2;
-      smokebox.position.set(L * 0.36, 1.02, 0);
+      smokebox.position.set(L * 0.37, 1.06, 0);
+      smokebox.castShadow = true;
       g.add(smokebox);
 
-      // Chimney & Brass Dome / Safety Valve
-      const chim = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.45, 10), new THREE.MeshStandardMaterial({ color: 0x16181a }));
-      chim.position.set(L * 0.36, 1.55, 0);
+      const sbDoor = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.45), this.rs.smokeboxMat);
+      sbDoor.rotation.z = -Math.PI / 2;
+      sbDoor.position.set(L * 0.47, 1.06, 0);
+      g.add(sbDoor);
+
+      // Turned LatheGeometry Chimney, Brass Dome & Safety Valve
+      const chim = new THREE.Mesh(this.rs.chimneyGeo, this.rs.smokeboxMat);
+      chim.position.set(L * 0.38, 1.44, 0);
+      chim.castShadow = true;
       g.add(chim);
 
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.8, roughness: 0.2 }));
-      dome.position.set(L * 0.05, 1.48, 0);
+      const dome = new THREE.Mesh(this.rs.domeGeo, v.kind === 'loco_gwr' ? this.rs.brassMat : bodyMat);
+      dome.position.set(L * 0.10, 1.44, 0);
       g.add(dome);
 
-      // Cab
-      const cab = new THREE.Mesh(new THREE.BoxGeometry(L * 0.26, 1.15, W), new THREE.MeshStandardMaterial({ color: locoCol }));
-      cab.position.set(-L * 0.34, 1.1, 0);
+      const valve = new THREE.Mesh(this.rs.safetyValveGeo, this.rs.brassMat);
+      valve.position.set(-L * 0.12, 1.44, 0);
+      g.add(valve);
+
+      // TubeGeometry Boiler Handrails & Steam Delivery Pipes on both sides
+      for (const side of [-1, 1]) {
+        const railCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-L * 0.22, 1.24, side * 0.46),
+          new THREE.Vector3(L * 0.12, 1.24, side * 0.46),
+          new THREE.Vector3(L * 0.44, 1.24, side * 0.46),
+          new THREE.Vector3(L * 0.47, 1.08, side * 0.34)
+        ]);
+        const handrail = new THREE.Mesh(new THREE.TubeGeometry(railCurve, 14, 0.018, 6, false), this.rs.brassMat);
+        g.add(handrail);
+
+        const pipeCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(L * 0.34, 0.96, side * 0.42),
+          new THREE.Vector3(L * 0.36, 0.72, side * 0.49),
+          new THREE.Vector3(L * 0.32, 0.56, side * 0.46)
+        ]);
+        const steamPipe = new THREE.Mesh(new THREE.TubeGeometry(pipeCurve, 8, 0.032, 6, false), this.rs.steelMat);
+        g.add(steamPipe);
+      }
+
+      // Detailed Cab with Curved Roof & Glazed Side Windows
+      const cabLen = L * 0.26;
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(cabLen, 1.08, W), bodyMat);
+      cab.position.set(-L * 0.34, 1.12, 0);
       cab.castShadow = true;
       g.add(cab);
-    } else if (v.kind === 'loco_47' || v.kind === 'loco_55') {
-      const bodyCol = v.kind === 'loco_55' ? 0x1b5e3a : 0x1a4c8a;
-      const body = new THREE.Mesh(
-        new THREE.BoxGeometry(L * (v.kind === 'loco_55' ? 0.84 : 1.0), 1.1, W),
-        new THREE.MeshStandardMaterial({ color: bodyCol, roughness: 0.45 })
-      );
-      body.position.y = 1.05;
-      body.castShadow = true;
-      g.add(body);
 
-      if (v.kind === 'loco_55') {
-        const noseMat = new THREE.MeshStandardMaterial({ color: 0x1b5e3a, roughness: 0.45 });
-        const stripe = new THREE.Mesh(new THREE.BoxGeometry(L * 0.85, 0.18, W + 0.03), new THREE.MeshStandardMaterial({ color: 0xd9e38a }));
-        stripe.position.y = 0.72;
-        g.add(stripe);
-        for (const sx of [-1, 1]) {
-          const nose = new THREE.Mesh(new THREE.BoxGeometry(L * 0.14, 0.72, W * 0.94), noseMat);
-          nose.position.set(sx * (L * 0.43), 0.86, 0);
-          g.add(nose);
-        }
-      } else {
-        const yellowMat = new THREE.MeshStandardMaterial({ color: 0xf2c929 });
-        for (const sx of [-1, 1]) {
-          const end = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.05, W + 0.02), yellowMat);
-          end.position.set(sx * (L * 0.48), 1.05, 0);
-          g.add(end);
-        }
-      }
-    } else if (v.kind === 'loco_hst') {
-      const hstBlue = new THREE.MeshStandardMaterial({ color: 0x1b4985, roughness: 0.35 });
-      const hstYellow = new THREE.MeshStandardMaterial({ color: 0xf2c929, roughness: 0.4 });
-      const body = new THREE.Mesh(new THREE.BoxGeometry(L * 0.76, 1.08, W), hstBlue);
-      body.position.set(-L * 0.11, 1.04, 0);
-      body.castShadow = true;
-      g.add(body);
+      const cabRoof = new THREE.Mesh(this._makeCurvedRoofGeo(cabLen + 0.16, W + 0.08, 0.18), this.rs.smokeboxMat);
+      cabRoof.position.set(-L * 0.34, 1.66, 0);
+      cabRoof.castShadow = true;
+      g.add(cabRoof);
 
-      const nose = new THREE.Mesh(new THREE.BoxGeometry(L * 0.28, 0.85, W * 0.96), hstYellow);
-      nose.position.set(L * 0.35, 0.88, 0);
-      nose.rotation.z = -0.32;
-      nose.castShadow = true;
-      g.add(nose);
+      const cabWin = new THREE.Mesh(new THREE.BoxGeometry(cabLen * 0.52, 0.38, W + 0.03), this.rs.darkGlassMat);
+      cabWin.position.set(-L * 0.34, 1.32, 0);
+      g.add(cabWin);
 
-      const band = new THREE.Mesh(new THREE.BoxGeometry(L * 0.77, 0.22, W + 0.02), hstYellow);
-      band.position.set(-L * 0.11, 0.7, 0);
-      g.add(band);
+      // Gold Livery Lining Stripe along Cab
+      const cabStripe = new THREE.Mesh(new THREE.BoxGeometry(cabLen + 0.02, 0.055, W + 0.025), this.rs.brassMat);
+      cabStripe.position.set(-L * 0.34, 0.86, 0);
+      g.add(cabStripe);
     } else if (v.kind === 'loco_a4') {
-      // Streamlined LNER Class A4 "Mallard" in Garter Blue
-      const garterMat = new THREE.MeshStandardMaterial({ color: 0x1e5aa8, roughness: 0.38, metalness: 0.15 });
-      const casing = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.5, L * 0.72, 14), garterMat);
+      // Streamlined LNER Class A4 "Mallard" in Deep Glossy Garter Blue
+      const garterMat = this._makeEnamelMat(0x164d94, 0.20);
+      const casing = new THREE.Mesh(new THREE.CylinderGeometry(0.49, 0.50, L * 0.62, 20), garterMat);
       casing.rotation.z = Math.PI / 2;
-      casing.position.set(L * 0.04, 1.02, 0);
+      casing.position.set(L * 0.02, 1.05, 0);
       casing.castShadow = true;
       g.add(casing);
 
-      // Iconic Wedge Streamlined Nose
-      const nose = new THREE.Mesh(new THREE.BoxGeometry(L * 0.24, 0.88, W * 0.94), garterMat);
-      nose.position.set(L * 0.38, 0.9, 0);
-      nose.rotation.z = -0.35;
+      // Lower Valance Skirt
+      const skirt = new THREE.Mesh(new THREE.BoxGeometry(L * 0.82, 0.42, W * 0.98), garterMat);
+      skirt.position.set(-L * 0.04, 0.78, 0);
+      g.add(skirt);
+
+      // Sculpted ExtrudeGeometry Streamlined Wedge Nose
+      const noseLen = L * 0.28;
+      const noseShape = new THREE.Shape();
+      noseShape.moveTo(0, 0);
+      noseShape.lineTo(noseLen, 0);
+      noseShape.lineTo(noseLen, 0.18);
+      noseShape.quadraticCurveTo(noseLen * 0.55, 0.82, 0, 0.96);
+      noseShape.closePath();
+      const noseGeo = new THREE.ExtrudeGeometry(noseShape, {
+        depth: W * 0.90,
+        bevelEnabled: true,
+        bevelThickness: 0.05,
+        bevelSize: 0.04,
+        bevelSegments: 2
+      });
+      noseGeo.translate(0, 0, -W * 0.45);
+      const nose = new THREE.Mesh(noseGeo, garterMat);
+      nose.position.set(L * 0.25, 0.58, 0);
       nose.castShadow = true;
       g.add(nose);
 
-      // Double Chimney
-      const chim = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.28, 10), new THREE.MeshStandardMaterial({ color: 0x16181a }));
-      chim.position.set(L * 0.28, 1.48, 0);
+      // Double Kylchap Chimney (LatheGeometry)
+      const chim = new THREE.Mesh(this.rs.chimneyGeo, this.rs.smokeboxMat);
+      chim.scale.set(0.95, 0.62, 1.15);
+      chim.position.set(L * 0.26, 1.42, 0);
       g.add(chim);
 
-      // Cab & Red Buffer Beam
-      const cab = new THREE.Mesh(new THREE.BoxGeometry(L * 0.24, 1.15, W), garterMat);
-      cab.position.set(-L * 0.35, 1.1, 0);
+      // Stainless Steel Streamlined Handrail
+      for (const side of [-1, 1]) {
+        const c = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-L * 0.22, 1.18, side * 0.49),
+          new THREE.Vector3(L * 0.26, 1.18, side * 0.49),
+          new THREE.Vector3(L * 0.44, 0.88, side * 0.42)
+        ]);
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(c, 12, 0.016, 6, false), this.rs.steelMat));
+      }
+
+      // V-Front Cab with Curved Roof & Glazed Windows
+      const cabLen = L * 0.24;
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(cabLen, 1.08, W), garterMat);
+      cab.position.set(-L * 0.35, 1.12, 0);
       cab.castShadow = true;
       g.add(cab);
 
-      const bufBeam = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.35, W + 0.04), new THREE.MeshStandardMaterial({ color: 0xc92a2a }));
-      bufBeam.position.set(L * 0.49, 0.46, 0);
-      g.add(bufBeam);
-    } else if (v.kind === 'loco_08') {
-      const hood = new THREE.Mesh(new THREE.BoxGeometry(L * 0.65, 0.85, W * 0.88), new THREE.MeshStandardMaterial({ color: 0x1f4d32 }));
-      hood.position.set(L * 0.14, 0.95, 0);
-      hood.castShadow = true;
-      g.add(hood);
+      const cabRoof = new THREE.Mesh(this._makeCurvedRoofGeo(cabLen + 0.12, W + 0.06, 0.16), garterMat);
+      cabRoof.position.set(-L * 0.35, 1.66, 0);
+      g.add(cabRoof);
 
-      const cab = new THREE.Mesh(new THREE.BoxGeometry(L * 0.34, 1.15, W), new THREE.MeshStandardMaterial({ color: 0x1f4d32 }));
-      cab.position.set(-L * 0.3, 1.1, 0);
-      cab.castShadow = true;
-      g.add(cab);
-    } else {
-      // Coaches, Tender, Wagons
-      const h = v.roof ? 1.02 : 0.65;
-      const body = new THREE.Mesh(
-        new THREE.BoxGeometry(L, h, W),
-        new THREE.MeshStandardMaterial({ color: v.color, roughness: 0.6 })
-      );
-      body.position.y = 0.55 + h / 2;
+      const cabWin = new THREE.Mesh(new THREE.BoxGeometry(cabLen * 0.5, 0.36, W + 0.03), this.rs.darkGlassMat);
+      cabWin.position.set(-L * 0.35, 1.32, 0);
+      g.add(cabWin);
+
+      // Stainless Steel Waist Trim Stripe
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(L * 0.84, 0.05, W + 0.03), this.rs.steelMat);
+      trim.position.set(-L * 0.05, 0.72, 0);
+      g.add(trim);
+    } else if (v.kind === 'loco_47' || v.kind === 'loco_55') {
+      const bodyCol = v.kind === 'loco_55' ? 0x165232 : 0x14417a;
+      const bodyMat = this._makeEnamelMat(bodyCol, 0.25);
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0x383c42, metalness: 0.3, roughness: 0.62 });
+      const bodyLen = L * (v.kind === 'loco_55' ? 0.78 : 0.98);
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(bodyLen, 0.98, W), bodyMat);
+      body.position.y = 1.06;
       body.castShadow = true;
       g.add(body);
 
+      const roof = new THREE.Mesh(this._makeCurvedRoofGeo(bodyLen, W + 0.02, 0.15), roofMat);
+      roof.position.y = 1.55;
+      roof.castShadow = true;
+      g.add(roof);
+
+      // Roof Exhaust Ports / Radiator Grille
+      const grille = new THREE.Mesh(new THREE.BoxGeometry(bodyLen * 0.45, 0.06, W * 0.55), this.rs.chassisMat);
+      grille.position.y = 1.68;
+      g.add(grille);
+
+      if (v.kind === 'loco_55') {
+        // Two-Tone Deltic Lime Waistband & Twin Sculpted Noses
+        const stripeMat = this._makeEnamelMat(0xcfd97c, 0.28);
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(bodyLen + 0.02, 0.22, W + 0.03), stripeMat);
+        stripe.position.y = 0.74;
+        g.add(stripe);
+
+        const yellowMat = this._makeEnamelMat(0xe8be20, 0.28);
+        for (const sx of [-1, 1]) {
+          const nose = new THREE.Mesh(new THREE.BoxGeometry(L * 0.14, 0.66, W * 0.94), bodyMat);
+          nose.position.set(sx * (L * 0.43), 0.90, 0);
+          nose.castShadow = true;
+          g.add(nose);
+
+          const frontPanel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.56, W * 0.88), yellowMat);
+          frontPanel.position.set(sx * (L * 0.49), 0.88, 0);
+          g.add(frontPanel);
+
+          // Recessed Cab Windscreens
+          const wind = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, W * 0.76), this.rs.darkGlassMat);
+          wind.position.set(sx * (bodyLen * 0.5 + 0.01), 1.36, 0);
+          g.add(wind);
+        }
+      } else {
+        // Class 47 BR Blue with Full Yellow Ends & Recessed Cab Windscreens
+        const yellowMat = this._makeEnamelMat(0xebb91c, 0.26);
+        for (const sx of [-1, 1]) {
+          const end = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.96, W + 0.02), yellowMat);
+          end.position.set(sx * (L * 0.47), 1.06, 0);
+          g.add(end);
+
+          const wind = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.30, W * 0.78), this.rs.darkGlassMat);
+          wind.position.set(sx * (L * 0.495), 1.32, 0);
+          g.add(wind);
+        }
+        // BR Double-Arrow style silver body stripe
+        const sideWin = new THREE.Mesh(new THREE.BoxGeometry(L * 0.16, 0.28, W + 0.03), this.rs.darkGlassMat);
+        for (const sx of [-1, 1]) {
+          const sw = sideWin.clone();
+          sw.position.set(sx * (L * 0.34), 1.32, 0);
+          g.add(sw);
+        }
+      }
+    } else if (v.kind === 'loco_hst') {
+      // Class 43 InterCity 125 HST with ExtrudeGeometry Aerodynamic Wedge Nose
+      const hstBlue = this._makeEnamelMat(0x164178, 0.22);
+      const hstYellow = this._makeEnamelMat(0xedb91a, 0.24);
+      const bodyLen = L * 0.72;
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(bodyLen, 0.98, W), hstBlue);
+      body.position.set(-L * 0.13, 1.06, 0);
+      body.castShadow = true;
+      g.add(body);
+
+      const roof = new THREE.Mesh(this._makeCurvedRoofGeo(bodyLen, W + 0.02, 0.14), this.rs.chassisMat);
+      roof.position.set(-L * 0.13, 1.55, 0);
+      g.add(roof);
+
+      // Sculpted Aerodynamic HST Wedge Nose
+      const noseLen = L * 0.30;
+      const nShape = new THREE.Shape();
+      nShape.moveTo(0, 0);
+      nShape.lineTo(noseLen, 0);
+      nShape.lineTo(noseLen, 0.24);
+      nShape.lineTo(noseLen * 0.28, 0.96);
+      nShape.lineTo(0, 0.98);
+      nShape.closePath();
+      const nGeo = new THREE.ExtrudeGeometry(nShape, {
+        depth: W * 0.92,
+        bevelEnabled: true,
+        bevelThickness: 0.04,
+        bevelSize: 0.03,
+        bevelSegments: 2
+      });
+      nGeo.translate(0, 0, -W * 0.46);
+      const nose = new THREE.Mesh(nGeo, hstYellow);
+      nose.position.set(L * 0.21, 0.58, 0);
+      nose.castShadow = true;
+      g.add(nose);
+
+      // Sloped Recessed Cab Windscreen
+      const wind = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, W * 0.76), this.rs.darkGlassMat);
+      wind.position.set(L * 0.36, 1.24, 0);
+      wind.rotation.z = -0.62;
+      g.add(wind);
+
+      const band = new THREE.Mesh(new THREE.BoxGeometry(bodyLen + 0.02, 0.22, W + 0.03), hstYellow);
+      band.position.set(-L * 0.13, 0.72, 0);
+      g.add(band);
+    } else if (v.kind === 'loco_08') {
+      const shunterMat = this._makeEnamelMat(0x19422a, 0.32);
+      const hood = new THREE.Mesh(new THREE.BoxGeometry(L * 0.62, 0.80, W * 0.84), shunterMat);
+      hood.position.set(L * 0.14, 0.96, 0);
+      hood.castShadow = true;
+      g.add(hood);
+
+      const hoodRoof = new THREE.Mesh(this._makeCurvedRoofGeo(L * 0.62, W * 0.86, 0.10), this.rs.chassisMat);
+      hoodRoof.position.set(L * 0.14, 1.36, 0);
+      g.add(hoodRoof);
+
+      // Wasp-stripe yellow/black front & rear radiator ends
+      const waspMat = this._makeEnamelMat(0xe5b822, 0.30);
+      const frontWasp = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.74, W * 0.82), waspMat);
+      frontWasp.position.set(L * 0.45, 0.94, 0);
+      g.add(frontWasp);
+
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(L * 0.34, 1.08, W), shunterMat);
+      cab.position.set(-L * 0.30, 1.12, 0);
+      cab.castShadow = true;
+      g.add(cab);
+
+      const cabRoof = new THREE.Mesh(this._makeCurvedRoofGeo(L * 0.38, W + 0.06, 0.14), this.rs.chassisMat);
+      cabRoof.position.set(-L * 0.30, 1.66, 0);
+      g.add(cabRoof);
+
+      const cabWin = new THREE.Mesh(new THREE.BoxGeometry(L * 0.22, 0.34, W + 0.03), this.rs.darkGlassMat);
+      cabWin.position.set(-L * 0.30, 1.36, 0);
+      g.add(cabWin);
+    } else if (v.kind.startsWith('tender_')) {
+      // Flared Steam Tender (ExtrudeGeometry) with Coal Bunker Heap
+      const tMat = this._makeEnamelMat(v.color, 0.26);
+      const tShape = new THREE.Shape();
+      tShape.moveTo(-W * 0.48, 0);
+      tShape.lineTo(W * 0.48, 0);
+      tShape.lineTo(W * 0.48, 0.56);
+      tShape.lineTo(W * 0.54, 0.72);
+      tShape.lineTo(-W * 0.54, 0.72);
+      tShape.lineTo(-W * 0.48, 0.56);
+      tShape.closePath();
+      const tGeo = new THREE.ExtrudeGeometry(tShape, {
+        depth: L * 0.94,
+        bevelEnabled: true,
+        bevelThickness: 0.03,
+        bevelSize: 0.02,
+        bevelSegments: 2
+      });
+      tGeo.translate(0, 0, -L * 0.47);
+      tGeo.rotateY(Math.PI / 2);
+      const tenderBody = new THREE.Mesh(tGeo, tMat);
+      tenderBody.position.y = 0.58;
+      tenderBody.castShadow = true;
+      g.add(tenderBody);
+
+      // Gold lining stripe
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(L * 0.92, 0.05, W + 0.02), this.rs.brassMat);
+      stripe.position.y = 0.88;
+      g.add(stripe);
+
+      // Mound of Coal inside Tender
+      const coal = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 1), this.rs.coalMat);
+      coal.scale.set(L * 0.65, 0.55, 0.82);
+      coal.position.set(L * 0.04, 1.32, 0);
+      g.add(coal);
+    } else {
+      // Coaches & Goods Wagons
+      const isCoach = v.kind.startsWith('coach_');
+      const h = v.roof ? 0.98 : 0.64;
+      const bodyMat = isCoach
+        ? this._makeEnamelMat(v.color, 0.25)
+        : new THREE.MeshStandardMaterial({
+            map: this.pbr.timber.map,
+            bumpMap: this.pbr.timber.bumpMap,
+            bumpScale: 0.05,
+            color: v.color,
+            roughness: 0.82
+          });
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(L * 0.96, h, W), bodyMat);
+      body.position.y = 0.58 + h / 2;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      g.add(body);
+
       if (v.roof) {
-        const roof = new THREE.Mesh(
-          new THREE.BoxGeometry(L + 0.04, 0.18, W + 0.04),
-          new THREE.MeshStandardMaterial({ color: v.roof, roughness: 0.7 })
-        );
-        roof.position.y = 0.55 + h + 0.08;
+        const roofMat = new THREE.MeshStandardMaterial({ color: v.roof, roughness: 0.62, metalness: 0.08 });
+        const roof = new THREE.Mesh(this._makeCurvedRoofGeo(L * 0.98, W + 0.06, 0.19), roofMat);
+        roof.position.y = 0.58 + h;
+        roof.castShadow = true;
         g.add(roof);
+
+        if (isCoach) {
+          // Roof Torpedo Ventilators
+          for (const vx of [-L * 0.30, -L * 0.10, L * 0.10, L * 0.30]) {
+            const vent = new THREE.Mesh(this.rs.ventGeo, roofMat);
+            vent.position.set(vx, 0.58 + h + 0.20, 0);
+            g.add(vent);
+          }
+        }
       }
 
-      // Coach illuminated interior window strips
-      if (v.kind.startsWith('coach_')) {
-        const winMat = new THREE.MeshBasicMaterial({ color: 0x353c45 });
-        const winStrip = new THREE.Mesh(new THREE.BoxGeometry(L * 0.84, 0.34, W + 0.03), winMat);
-        winStrip.position.y = 1.12;
-        g.add(winStrip);
+      // Coach Recessed Glazed Windows, Livery Lining Stripes & Gangway Bellows
+      if (isCoach) {
+        // Cream / Gold upper & waist livery band
+        const trimCol = v.trim || '#e8d8b0';
+        const trimMat = this._makeEnamelMat(trimCol, 0.28);
+        const upperBand = new THREE.Mesh(new THREE.BoxGeometry(L * 0.965, 0.38, W + 0.012), trimMat);
+        upperBand.position.y = 1.18;
+        g.add(upperBand);
+
+        const lining = new THREE.Mesh(new THREE.BoxGeometry(L * 0.968, 0.04, W + 0.018), this.rs.brassMat);
+        lining.position.y = 0.96;
+        g.add(lining);
+
+        // Individual recessed window bays (warm interior glow at dusk/night)
+        const winMat = new THREE.MeshBasicMaterial({ color: 0x262e38 });
+        const numWins = 5;
+        const winW = (L * 0.78) / numWins - 0.12;
+        for (let wi = 0; wi < numWins; wi++) {
+          const wx = -L * 0.39 + (wi + 0.5) * ((L * 0.78) / numWins);
+          const frame = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.05, 0.34, W + 0.022), this.rs.chassisMat);
+          frame.position.set(wx, 1.19, 0);
+          g.add(frame);
+          const pane = new THREE.Mesh(new THREE.BoxGeometry(winW, 0.28, W + 0.032), winMat);
+          pane.position.set(wx, 1.19, 0);
+          g.add(pane);
+        }
         this.trainLights.push({ mat: winMat, type: 'coach' });
+
+        // End Gangway Bellows
+        for (const sx of [-1, 1]) {
+          const gang = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.84, 0.52), this.rs.gangwayMat);
+          gang.position.set(sx * (L * 0.49), 1.04, 0);
+          g.add(gang);
+        }
       }
 
       // Dynamic Coal Load inside Open Coal Wagons
       if (v.kind === 'wagon_coal') {
         const coalMesh = new THREE.Mesh(
           new THREE.BoxGeometry(L * 0.86, 0.42, W * 0.84),
-          new THREE.MeshStandardMaterial({ color: 0x17181c, roughness: 0.95 })
+          this.rs.coalMat
         );
         coalMesh.position.y = 1.1;
         g.add(coalMesh);
@@ -1747,21 +2790,26 @@ export class RailwayRenderer3D {
     // Locomotive Headlamp & Dynamic Headlight Beam Cone
     if (v.kind.startsWith('loco_')) {
       const headMat = new THREE.MeshBasicMaterial({ color: 0xfff4c2 });
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), headMat);
-      lamp.position.set(L * 0.505, 0.78, 0);
+      const lampHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.14, 10), this.rs.brassMat);
+      lampHousing.rotation.z = Math.PI / 2;
+      lampHousing.position.set(L * 0.49, 0.78, 0);
+      g.add(lampHousing);
+
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), headMat);
+      lamp.position.set(L * 0.53, 0.78, 0);
       g.add(lamp);
       this.trainLights.push({ mat: headMat, type: 'head' });
 
       const coneMat = new THREE.MeshBasicMaterial({
-        color: 0xfff2ba,
+        color: 0xffe9a3,
         transparent: true,
-        opacity: 0.16,
+        opacity: 0.18,
         depthWrite: false,
         side: THREE.DoubleSide
       });
       const cone = new THREE.Mesh(new THREE.ConeGeometry(0.95, 5.4, 10, 1, true), coneMat);
       cone.rotation.z = Math.PI / 2;
-      cone.position.set(L * 0.505 + 2.7, 0.72, 0);
+      cone.position.set(L * 0.53 + 2.7, 0.72, 0);
       cone.visible = false;
       g.add(cone);
       this.headlightCones.push(cone);
@@ -1985,34 +3033,39 @@ export class RailwayRenderer3D {
     const isSnow = atm === 'winter_snow';
     this.isDusk = isNightish;
 
-    // 5 Weather & Time-of-Day Presets
+    // 5 Weather & Time-of-Day Presets (tuned for ACESFilmicToneMapping + sRGB)
     const presets = {
-      morning:     { bg: 0xf2e2cc, sun: 0.92, hemi: 0.82, win: 0xffd7a8, lamp: 0.55, dusk: 0.35 },
-      daylight:    { bg: 0xe3dcd0, sun: 1.05, hemi: 0.90, win: 0xaed4f2, lamp: 0.35, dusk: 0.0  },
-      dusk:        { bg: 0x1b2033, sun: 0.28, hemi: 0.40, win: 0x2b3659, lamp: 1.40, dusk: 1.60 },
-      rainy_night: { bg: 0x0b101c, sun: 0.14, hemi: 0.25, win: 0x10182a, lamp: 1.65, dusk: 1.95 },
-      winter_snow: { bg: 0xcfdce8, sun: 0.78, hemi: 0.92, win: 0xd9e8f5, lamp: 0.95, dusk: 1.15 }
+      morning:     { bg: 0xebd9c0, sunHex: 0xffd29a, sun: 1.38, hemi: 0.44, amb: 0.16, rim: 0.24, exp: 1.00, win: 0xffd7a8, lamp: 0.55, dusk: 0.40 },
+      daylight:    { bg: 0xd8cfc2, sunHex: 0xffe9c8, sun: 1.55, hemi: 0.48, amb: 0.18, rim: 0.28, exp: 1.05, win: 0xaed4f2, lamp: 0.30, dusk: 0.0  },
+      dusk:        { bg: 0x161b2c, sunHex: 0xff9a52, sun: 0.42, hemi: 0.22, amb: 0.10, rim: 0.18, exp: 0.86, win: 0x2b3659, lamp: 1.55, dusk: 2.10 },
+      rainy_night: { bg: 0x090d18, sunHex: 0x7b98c4, sun: 0.20, hemi: 0.15, amb: 0.08, rim: 0.14, exp: 0.78, win: 0x10182a, lamp: 1.80, dusk: 2.45 },
+      winter_snow: { bg: 0xc2d1e0, sunHex: 0xebf3ff, sun: 1.18, hemi: 0.52, amb: 0.20, rim: 0.30, exp: 1.00, win: 0xd9e8f5, lamp: 1.05, dusk: 1.35 }
     };
     const pr = presets[atm] || presets.daylight;
-    this.scene.background.setHex(pr.bg);
-    this.scene.fog.color.setHex(pr.bg);
-    this.sunLight.intensity = pr.sun;
-    this.hemiLight.intensity = pr.hemi;
+    const blend = Math.min(1, dt * 6);
+    this.scene.background.lerp(new THREE.Color(pr.bg), blend);
+    this.scene.fog.color.copy(this.scene.background);
+    this.sunLight.color.lerp(new THREE.Color(pr.sunHex), blend);
+    this.sunLight.intensity += (pr.sun - this.sunLight.intensity) * blend;
+    this.hemiLight.intensity += (pr.hemi - this.hemiLight.intensity) * blend;
+    if (this.ambientLight) this.ambientLight.intensity += (pr.amb - this.ambientLight.intensity) * blend;
+    if (this.rimLight) this.rimLight.intensity += (pr.rim - this.rimLight.intensity) * blend;
+    this.renderer.toneMappingExposure += (pr.exp - this.renderer.toneMappingExposure) * blend;
     if (this.windowGlassMat) this.windowGlassMat.color.setHex(pr.win);
     if (this.roomLampLight) this.roomLampLight.intensity = pr.lamp;
     if (this.roomLampShadeMat) this.roomLampShadeMat.color.setHex((isNightish || isSnow) ? 0xffe4a8 : 0xf5ebd6);
     for (const l of this.duskLights) l.intensity = pr.dusk;
-    for (const m of this.cottageWindows) m.color.setHex((isNightish || isSnow) ? 0xffd166 : 0x2a2f36);
+    for (const m of this.cottageWindows) m.color.setHex((isNightish || isSnow) ? 0xffd166 : 0x262c34);
     for (const tl of this.trainLights) {
-      if (tl.type === 'coach') tl.mat.color.setHex((isNightish || isSnow) ? 0xffe08a : 0x353c45);
-      else tl.mat.color.setHex((isNightish || isSnow) ? 0xffffff : 0xfff4c2);
+      if (tl.type === 'coach') tl.mat.color.setHex((isNightish || isSnow) ? 0xffd978 : 0x262e38);
+      else tl.mat.color.setHex((isNightish || isSnow) ? 0xfff8dc : 0xffe8a6);
     }
     for (const cone of this.headlightCones) {
       cone.visible = isNightish || isSnow;
     }
     // Frost trees, ground grass & roofs in Winter Snow mode; illuminate station/buffer lamps
-    const baseLeafHex = [0x2f5e24, 0x3b702c, 0x4a8037];
-    const snowLeafHex = [0xcad9d4, 0xd8e4e0, 0xe4eeec];
+    const baseLeafHex = [0x264b1e, 0x345e25, 0x456e2f];
+    const snowLeafHex = [0xc2d3ce, 0xd1dfdb, 0xdfe9e7];
     for (let i = 0; i < this.leafMaterials.length; i++) {
       this.leafMaterials[i].color.setHex(isSnow ? snowLeafHex[i % 3] : baseLeafHex[i % 3]);
     }
