@@ -23,6 +23,7 @@ A browser-based 3D model railway simulator set on a 5-circuit OO-gauge club layo
 | `source/audio.js` | Spatial Web Audio effects and ambience. |
 | `Model_Railway_Sim_Manual.pdf` | Full illustrated operator's manual (A4). |
 | `Model_Railway_Sim_A5_Booklet.pdf` | Print-ready A5 booklet edition. |
+| `Model_Railway_Sim_QuickStart.pdf` | One-page A4 quick start guide (web access, device install, features, tutorials & all commands). |
 | `Model_Railway_Sim_QuickRef.pdf` | One-page feature and tutorial quick reference. |
 | `Model_Railway_Sim_HowToPlay.pdf` | One-page how-to-play and key-command guide. |
 | `source/MANUAL.md` | Manual source (mirrored as `Model_Railway_Sim_Manual.md`). |
@@ -42,6 +43,7 @@ python3 -m pip install markdown weasyprint pillow
 
 python3 source/build_manual_pdf.py      # A4 manual
 python3 source/build_a5_booklet.py      # A5 booklet (uses Chromium if available)
+python3 source/build_quickstart_pdf.py  # one-page A4 quick start guide
 python3 source/build_quickref_pdf.py    # one-page quick reference
 python3 source/build_howto_pdf.py       # one-page how-to-play guide
 ```
