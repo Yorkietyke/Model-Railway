@@ -8011,52 +8011,135 @@ class RailwayRenderer3D {
     gshed.receiveShadow = true;
     this.scene.add(gshed);
 
-    // 4. Village High Street Cottages & Red Phone Box (inside East loop, clear of tracks)
+    // 4. Detailed Village High Street Cottages & Red K6 Phone Box (inside East loop, clear of tracks)
     const cottages = [
-      { x: 36.2, z: -3.8, w: 3.2, d: 2.5, h: 2.0, wall: 0xe8dec8, roof: 0x9c493a },
-      { x: 36.2, z: 2.8, w: 3.4, d: 2.6, h: 2.2, wall: 0xd9c8a9, roof: 0x9aa2ac },
-      { x: 44.8, z: -3.4, w: 3.4, d: 2.8, h: 2.3, wall: 0xe6d8be, roof: 0x8a3d30 },
-      { x: 44.8, z: 3.0, w: 3.4, d: 2.8, h: 2.4, wall: 0xc96f4b, roof: 0x8c949e }
+      { x: 36.2, z: -3.8, w: 3.3, d: 2.5, h: 2.1, style: 'stone', wall: 0xc2b69e, roof: 0x8f3e30, door: 0x1e4d30 },
+      { x: 36.2, z: 2.8,  w: 3.5, d: 2.6, h: 2.3, style: 'brick', wall: 0xb88b76, roof: 0x828c96, door: 0x1a3c6b },
+      { x: 44.8, z: -3.4, w: 3.5, d: 2.8, h: 2.4, style: 'render', wall: 0xdccfb4, roof: 0x7d3629, door: 0x6e1f1c },
+      { x: 44.8, z: 3.0,  w: 3.5, d: 2.8, h: 2.4, style: 'brick', wall: 0xc47e62, roof: 0x7b8590, door: 0x244a2c }
     ];
+    const cotPlinthMat = new THREE.MeshStandardMaterial({
+      map: this.pbr.stone.map,
+      bumpMap: this.pbr.stone.bumpMap,
+      bumpScale: 0.06,
+      color: 0x6c665d,
+      roughness: 0.92
+    });
+    const cotTrimMat = new THREE.MeshStandardMaterial({ color: 0xede6d6, roughness: 0.65 });
+    const cotRidgeMat = new THREE.MeshStandardMaterial({ color: 0x2b2d30, roughness: 0.8 });
+    const cotPotMat = new THREE.MeshStandardMaterial({ color: 0x9e4c32, roughness: 0.8 });
+
     for (const c of cottages) {
-      const box = new THREE.Mesh(
-        new THREE.BoxGeometry(c.w, c.h, c.d),
-        new THREE.MeshStandardMaterial({ color: c.wall, roughness: 0.86 })
-      );
-      box.position.set(c.x, c.h / 2, c.z);
+      const wallMat = c.style === 'stone'
+        ? new THREE.MeshStandardMaterial({ map: this.pbr.stone.map, bumpMap: this.pbr.stone.bumpMap, bumpScale: 0.08, color: c.wall, roughness: 0.9, envMapIntensity: 0.25 })
+        : c.style === 'brick'
+          ? new THREE.MeshStandardMaterial({ map: this.pbr.brick.map, bumpMap: this.pbr.brick.bumpMap, bumpScale: 0.08, color: c.wall, roughness: 0.86, envMapIntensity: 0.25 })
+          : new THREE.MeshStandardMaterial({ color: c.wall, roughness: 0.88, envMapIntensity: 0.25 });
+
+      // Stone foundation plinth
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(c.w + 0.14, 0.28, c.d + 0.14), cotPlinthMat);
+      plinth.position.set(c.x, 0.14, c.z);
+      plinth.receiveShadow = true;
+      this.scene.add(plinth);
+
+      // Main Cottage Body
+      const box = new THREE.Mesh(new THREE.BoxGeometry(c.w, c.h, c.d), wallMat);
+      box.position.set(c.x, c.h / 2 + 0.12, c.z);
       box.castShadow = true;
       box.receiveShadow = true;
       this.scene.add(box);
 
+      // Pitched Slate Gable Roof (ExtrudeGeometry) with overhanging eaves & ridge cap
+      const roofH = 1.25;
+      const rShape = new THREE.Shape();
+      rShape.moveTo(-(c.d * 0.5 + 0.24), 0);
+      rShape.lineTo(c.d * 0.5 + 0.24, 0);
+      rShape.lineTo(0, roofH);
+      rShape.closePath();
+      const rGeo = new THREE.ExtrudeGeometry(rShape, { depth: c.w + 0.36, bevelEnabled: false });
+      rGeo.translate(0, 0, -(c.w + 0.36) * 0.5);
+      rGeo.rotateY(Math.PI / 2);
+
       const roofMat = new THREE.MeshStandardMaterial({
         map: this.pbr.slate.map,
         bumpMap: this.pbr.slate.bumpMap,
-        bumpScale: 0.06,
+        bumpScale: 0.07,
         color: c.roof,
-        roughness: 0.8
+        roughness: 0.78,
+        envMapIntensity: 0.3
       });
       this.snowRoofMats.push({ mat: roofMat, baseHex: c.roof });
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(c.w, c.d) * 0.78, 1.3, 4), roofMat);
-      roof.rotation.y = Math.PI / 4;
-      roof.position.set(c.x, c.h + 0.65, c.z);
+      const roof = new THREE.Mesh(rGeo, roofMat);
+      roof.position.set(c.x, c.h + 0.12, c.z);
       roof.castShadow = true;
+      roof.receiveShadow = true;
       this.scene.add(roof);
 
-      const winMat = new THREE.MeshBasicMaterial({ color: 0x2a2f36 });
-      const win = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, c.d + 0.06), winMat);
-      win.position.set(c.x, c.h * 0.45, c.z);
-      this.scene.add(win);
+      const ridge = new THREE.Mesh(new THREE.BoxGeometry(c.w + 0.4, 0.12, 0.16), cotRidgeMat);
+      ridge.position.set(c.x, c.h + roofH + 0.12, c.z);
+      this.scene.add(ridge);
+
+      // Brick Chimney Stack + Twin Terracotta Chimney Pots
+      const chimX = c.x + c.w * 0.28;
+      const chimY = c.h + roofH * 0.78 + 0.12;
+      const chim = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.95, 0.48), brickMat);
+      chim.position.set(chimX, chimY, c.z);
+      chim.castShadow = true;
+      this.scene.add(chim);
+      for (const pz of [-0.11, 0.11]) {
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, 0.26, 8), cotPotMat);
+        pot.position.set(chimX, chimY + 0.56, c.z + pz);
+        this.scene.add(pot);
+      }
+
+      // Ground & Upper-Floor Framed Paned Windows (glow warmly at dusk)
+      const winMat = new THREE.MeshBasicMaterial({ color: 0x262c34 });
       this.cottageWindows.push(winMat);
+      const winXs = [-c.w * 0.27, c.w * 0.27];
+      const winYs = [c.h * 0.34 + 0.12, c.h * 0.74 + 0.12];
+      for (const wx of winXs) {
+        for (const wy of winYs) {
+          const frame = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.56, c.d + 0.08), cotTrimMat);
+          frame.position.set(c.x + wx, wy, c.z);
+          this.scene.add(frame);
+          const pane = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.44, c.d + 0.12), winMat);
+          pane.position.set(c.x + wx, wy, c.z);
+          this.scene.add(pane);
+          const sill = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.08, c.d + 0.16), cotTrimMat);
+          sill.position.set(c.x + wx, wy - 0.28, c.z);
+          this.scene.add(sill);
+        }
+      }
+
+      // Painted Front Door & Timber Porch Canopy facing the High Street (X = 40.5)
+      const faceSign = c.x < 40.5 ? 1 : -1;
+      const doorX = c.x + faceSign * (c.w * 0.5 + 0.03);
+      const doorMat = this._makeEnamelMat(c.door, 0.32);
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.96, 0.54), doorMat);
+      door.position.set(doorX, 0.64, c.z);
+      this.scene.add(door);
+      const porch = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.76), cotRidgeMat);
+      porch.position.set(doorX + faceSign * 0.14, 1.16, c.z);
+      porch.castShadow = true;
+      this.scene.add(porch);
     }
 
-    // Red K6 Telephone Box
-    const phoneBox = new THREE.Mesh(
-      new THREE.BoxGeometry(0.65, 1.45, 0.65),
-      new THREE.MeshPhysicalMaterial({ color: 0xb81d18, roughness: 0.25, clearcoat: 0.7, clearcoatRoughness: 0.2 })
-    );
-    phoneBox.position.set(38.9, 0.72, -0.4);
+    // Detailed Red K6 Telephone Box (plinth, glazed panes & domed roof)
+    const k6Mat = new THREE.MeshPhysicalMaterial({ color: 0xc91410, roughness: 0.22, clearcoat: 0.8, clearcoatRoughness: 0.15 });
+    const k6Plinth = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.16, 0.76), cotPlinthMat);
+    k6Plinth.position.set(38.9, 0.08, -0.4);
+    this.scene.add(k6Plinth);
+    const phoneBox = new THREE.Mesh(new THREE.BoxGeometry(0.64, 1.32, 0.64), k6Mat);
+    phoneBox.position.set(38.9, 0.80, -0.4);
     phoneBox.castShadow = true;
     this.scene.add(phoneBox);
+    const k6Glass = new THREE.Mesh(new THREE.BoxGeometry(0.67, 0.82, 0.44), this.rs.darkGlassMat);
+    k6Glass.position.set(38.9, 0.86, -0.4);
+    this.scene.add(k6Glass);
+    const k6Dome = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), k6Mat);
+    k6Dome.scale.set(1, 0.52, 1);
+    k6Dome.position.set(38.9, 1.44, -0.4);
+    this.scene.add(k6Dome);
 
     // 4B. THREE NEW STATIONS (South Central on C3, North Parkway on C4, Southgate on C5)
     // All platforms and buildings are strictly clear of every track (>= 0.6 units clearance)
@@ -8449,28 +8532,167 @@ class RailwayRenderer3D {
       }
     }
 
-    // 5H. Moving Road Traffic (Red Double-Decker Bus + 1970s Saloon Car) that stop at Level Crossing
+    // 5H. Detailed Moving Road Traffic (Routemaster Double-Decker Bus + 1970s Saloon Car)
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x161719, roughness: 0.92 });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe6edf5, metalness: 0.92, roughness: 0.14, envMapIntensity: 1.4 });
+    const headLampMat = new THREE.MeshBasicMaterial({ color: 0xfff4c2, toneMapped: false });
+    const tailLampMat = new THREE.MeshBasicMaterial({ color: 0xff1414, toneMapped: false });
+
+    const addRoadWheels = (grp, xs, zOff, r) => {
+      for (const wx of xs) {
+        for (const wz of [-zOff, zOff]) {
+          const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.12, 12), tireMat);
+          tire.rotation.x = Math.PI / 2;
+          tire.position.set(wx, r, wz);
+          grp.add(tire);
+          const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.55, r * 0.55, 0.135, 10), chromeMat);
+          hub.rotation.x = Math.PI / 2;
+          hub.position.set(wx, r, wz);
+          grp.add(hub);
+        }
+      }
+    };
+
+    // Classic British Red Double-Decker Bus (travels +X)
     const busGrp = new THREE.Group();
-    const busBody = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.35, 0.92), new THREE.MeshStandardMaterial({ color: 0xc92222, roughness: 0.45 }));
-    busBody.position.y = 0.85;
-    busBody.castShadow = true;
-    busGrp.add(busBody);
-    const busStripe = new THREE.Mesh(new THREE.BoxGeometry(2.74, 0.14, 0.94), new THREE.MeshStandardMaterial({ color: 0xf4ecd8 }));
-    busStripe.position.y = 0.88;
+    const busRedMat = this._makeEnamelMat(0xc41614, 0.20);
+    const busCreamMat = this._makeEnamelMat(0xf2e7ce, 0.28);
+    const busWinMat = new THREE.MeshBasicMaterial({ color: 0x262e38 });
+    this.cottageWindows.push(busWinMat);
+
+    // Lower & Upper Decks + Curved Roof
+    const busLower = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.62, 0.92), busRedMat);
+    busLower.position.set(-0.08, 0.50, 0);
+    busLower.castShadow = true;
+    busGrp.add(busLower);
+
+    const busUpper = new THREE.Mesh(new THREE.BoxGeometry(2.48, 0.62, 0.90), busRedMat);
+    busUpper.position.set(-0.05, 1.12, 0);
+    busUpper.castShadow = true;
+    busGrp.add(busUpper);
+
+    const busRoof = new THREE.Mesh(this._makeCurvedRoofGeo(2.50, 0.92, 0.14), busRedMat);
+    busRoof.position.set(-0.05, 1.43, 0);
+    busRoof.castShadow = true;
+    busGrp.add(busRoof);
+
+    // Cream Waistband Stripe
+    const busStripe = new THREE.Mesh(new THREE.BoxGeometry(2.56, 0.11, 0.95), busCreamMat);
+    busStripe.position.set(-0.06, 0.81, 0);
     busGrp.add(busStripe);
+
+    // Front Routemaster Engine Bonnet & Chrome Radiator Grille
+    const bonnet = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.52), busRedMat);
+    bonnet.position.set(1.26, 0.42, 0.16);
+    bonnet.castShadow = true;
+    busGrp.add(bonnet);
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.34, 0.42), chromeMat);
+    grille.position.set(1.48, 0.42, 0.16);
+    busGrp.add(grille);
+
+    // Upper & Lower Deck Window Rows + Front Destination Blind
+    for (const wy of [0.58, 1.18]) {
+      for (let wi = 0; wi < 4; wi++) {
+        const wx = -0.96 + wi * 0.58;
+        const pane = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.28, 0.94), busWinMat);
+        pane.position.set(wx, wy, 0);
+        busGrp.add(pane);
+      }
+    }
+    const frontUpperWin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 0.74), this.rs.darkGlassMat);
+    frontUpperWin.position.set(1.20, 1.18, 0);
+    busGrp.add(frontUpperWin);
+    const destBlind = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.12, 0.54), busCreamMat);
+    destBlind.position.set(1.21, 0.92, 0);
+    busGrp.add(destBlind);
+
+    // Chrome Bumpers, Headlamps, Tail Lights & 4 Wheels
+    for (const bx of [1.46, -1.38]) {
+      const bumper = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.98), chromeMat);
+      bumper.position.set(bx, 0.22, 0);
+      busGrp.add(bumper);
+    }
+    for (const lz of [-0.32, 0.32]) {
+      const hl = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), headLampMat);
+      hl.position.set(1.47, 0.38, lz);
+      busGrp.add(hl);
+      const tl = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), tailLampMat);
+      tl.position.set(-1.37, 0.38, lz);
+      busGrp.add(tl);
+    }
+    addRoadWheels(busGrp, [-0.82, 0.88], 0.44, 0.20);
+
     busGrp.position.set(44.0, 0, 0.52);
     this.scene.add(busGrp);
     this.roadVehicles.push({ mesh: busGrp, dir: 1, speed: 3.4, minX: 43.0, maxX: 72.5, stopX: 46.2 });
 
+    // Classic 1970s British Saloon Car (built facing +X, rotated Math.PI to travel -X)
     const carGrp = new THREE.Group();
-    const carBase = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.42, 0.78), new THREE.MeshStandardMaterial({ color: 0x2e6ba8, roughness: 0.4 }));
-    carBase.position.y = 0.36;
-    carBase.castShadow = true;
-    carGrp.add(carBase);
-    const carTop = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.34, 0.7), new THREE.MeshStandardMaterial({ color: 0xeae4d3, roughness: 0.5 }));
-    carTop.position.set(-0.08, 0.72, 0);
+    const carBodyMat = this._makeEnamelMat(0x14498a, 0.18);
+    const carRoofMat = this._makeEnamelMat(0xeee7d5, 0.26);
+
+    // Sculpted ExtrudeGeometry Saloon Side Profile (bonnet, sloped windscreen, cabin, boot)
+    const carShape = new THREE.Shape();
+    carShape.moveTo(-0.82, 0.16);
+    carShape.lineTo(0.84, 0.16);
+    carShape.lineTo(0.84, 0.46);
+    carShape.lineTo(0.38, 0.50);
+    carShape.lineTo(0.18, 0.84);
+    carShape.lineTo(-0.36, 0.84);
+    carShape.lineTo(-0.56, 0.50);
+    carShape.lineTo(-0.82, 0.46);
+    carShape.closePath();
+    const carGeo = new THREE.ExtrudeGeometry(carShape, {
+      depth: 0.74,
+      bevelEnabled: true,
+      bevelThickness: 0.04,
+      bevelSize: 0.03,
+      bevelSegments: 2
+    });
+    carGeo.translate(0, 0, -0.37);
+    const carBody = new THREE.Mesh(carGeo, carBodyMat);
+    carBody.castShadow = true;
+    carGrp.add(carBody);
+
+    // Contrasting Cream Roof Panel
+    const carTop = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.06, 0.70), carRoofMat);
+    carTop.position.set(-0.09, 0.86, 0);
     carGrp.add(carTop);
+
+    // Dark-Tinted Side Windows & Sloped Front/Rear Windscreens
+    const carSideWin = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.24, 0.80), this.rs.darkGlassMat);
+    carSideWin.position.set(-0.09, 0.66, 0);
+    carGrp.add(carSideWin);
+    const carFrontWin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.30, 0.66), this.rs.darkGlassMat);
+    carFrontWin.position.set(0.28, 0.67, 0);
+    carFrontWin.rotation.z = 0.54;
+    carGrp.add(carFrontWin);
+    const carRearWin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 0.66), this.rs.darkGlassMat);
+    carRearWin.position.set(-0.46, 0.67, 0);
+    carRearWin.rotation.z = -0.54;
+    carGrp.add(carRearWin);
+
+    // Chrome Grille, Bumpers, Headlamps, Tail Lights & 4 Wheels
+    const carGrille = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.52), chromeMat);
+    carGrille.position.set(0.86, 0.34, 0);
+    carGrp.add(carGrille);
+    for (const bx of [0.87, -0.85]) {
+      const bumper = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.84), chromeMat);
+      bumper.position.set(bx, 0.20, 0);
+      carGrp.add(bumper);
+    }
+    for (const lz of [-0.28, 0.28]) {
+      const hl = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), headLampMat);
+      hl.position.set(0.87, 0.36, lz);
+      carGrp.add(hl);
+      const tl = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), tailLampMat);
+      tl.position.set(-0.85, 0.36, lz);
+      carGrp.add(tl);
+    }
+    addRoadWheels(carGrp, [-0.50, 0.52], 0.38, 0.16);
+
     carGrp.position.set(71.5, 0, -0.52);
+    carGrp.rotation.y = Math.PI;
     this.scene.add(carGrp);
     this.roadVehicles.push({ mesh: carGrp, dir: -1, speed: 4.5, minX: 43.0, maxX: 72.5, stopX: 70.8 });
 
@@ -8599,6 +8821,8 @@ class RailwayRenderer3D {
     }
 
     // Signals (British colour-light post + dark target head + vivid traffic-light red/amber/green lamp)
+    const sigHeadGeo = new THREE.CylinderGeometry(0.54, 0.54, 0.36, 14);
+    sigHeadGeo.rotateZ(Math.PI / 2); // Align flat lens faces along +X / -X (matching sp.angle = 0)
     for (const sig of this.network.signals) {
       const seg = this.network.segments.get(sig.segId);
       if (!seg) continue;
@@ -8614,10 +8838,9 @@ class RailwayRenderer3D {
       post.castShadow = true;
       this.scene.add(post);
 
-      // Matte black colour-light signal head housing for high-contrast traffic-light pop
-      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.36, 14), housingMat);
-      head.rotation.x = Math.PI / 2;
-      head.rotation.z = -sp.angle;
+      // Matte black colour-light signal head housing facing straight along the track
+      const head = new THREE.Mesh(sigHeadGeo, housingMat);
+      head.rotation.y = -sp.angle;
       head.position.set(p.x, p.y + 2.52, p.z);
       head.castShadow = true;
       this.scene.add(head);
