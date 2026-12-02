@@ -7384,13 +7384,15 @@ class RailwayRenderer3D {
       map: this.pbr.ballast.map,
       bumpMap: this.pbr.ballast.bumpMap,
       bumpScale: 0.09,
-      roughness: 0.95
+      roughness: 0.95,
+      envMapIntensity: 0.25
     });
     const sleeperMat = new THREE.MeshStandardMaterial({
       map: this.pbr.timber.map,
       bumpMap: this.pbr.timber.bumpMap,
       bumpScale: 0.05,
-      roughness: 0.86
+      roughness: 0.86,
+      envMapIntensity: 0.25
     });
     const sleeperGeo = new THREE.BoxGeometry(1.18, 0.06, 0.22);
     const railMat = new THREE.MeshStandardMaterial({
@@ -7399,6 +7401,12 @@ class RailwayRenderer3D {
       roughness: 0.16,
       envMapIntensity: 1.35
     });
+
+    // Collect transforms for InstancedMesh batching (reduces thousands of track draw calls to 3)
+    const balMatrices = [];
+    const railMatrices = [];
+    const slpMatrices = [];
+    const dummy = new THREE.Object3D();
 
     for (const seg of this.network.segments.values()) {
       if (seg.isTurntableBridge) continue;
@@ -7416,22 +7424,22 @@ class RailwayRenderer3D {
         const dir = pB.clone().sub(pA).normalize();
         const yaw = Math.atan2(dir.x, dir.z);
 
-        // Ballast Bed
-        const bal = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.16, len + 0.12), ballastMat);
-        bal.position.copy(mid);
-        bal.position.y += 0.06;
-        bal.rotation.y = yaw;
-        bal.receiveShadow = true;
-        this.scene.add(bal);
+        // Ballast Bed instance
+        dummy.position.set(mid.x, mid.y + 0.06, mid.z);
+        dummy.rotation.set(0, yaw, 0);
+        dummy.scale.set(1, 1, len + 0.12);
+        dummy.updateMatrix();
+        balMatrices.push(dummy.matrix.clone());
 
-        // Twin Nickel-Silver Rails
+        // Twin Nickel-Silver Rails instances
         const nx = Math.cos(yaw) * 0.34;
         const nz = -Math.sin(yaw) * 0.34;
         for (const sign of [-1, 1]) {
-          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, len + 0.08), railMat);
-          rail.position.set(mid.x + nx * sign, mid.y + 0.22, mid.z + nz * sign);
-          rail.rotation.y = yaw;
-          this.scene.add(rail);
+          dummy.position.set(mid.x + nx * sign, mid.y + 0.22, mid.z + nz * sign);
+          dummy.rotation.set(0, yaw, 0);
+          dummy.scale.set(1, 1, len + 0.08);
+          dummy.updateMatrix();
+          railMatrices.push(dummy.matrix.clone());
         }
       }
 
@@ -7439,12 +7447,27 @@ class RailwayRenderer3D {
       for (let s = 2.5; s < seg.length; s += 4.5) {
         const p = seg.sampleAtDistance(s);
         const pos = to3D(p.x, p.y, p.z);
-        const slp = new THREE.Mesh(sleeperGeo, sleeperMat);
-        slp.position.set(pos.x, pos.y + 0.15, pos.z);
-        slp.rotation.y = Math.atan2(Math.cos(p.angle), Math.sin(p.angle));
-        this.scene.add(slp);
+        dummy.position.set(pos.x, pos.y + 0.15, pos.z);
+        dummy.rotation.set(0, Math.atan2(Math.cos(p.angle), Math.sin(p.angle)), 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        slpMatrices.push(dummy.matrix.clone());
       }
     }
+
+    const addInstanced = (geo, mat, matrices, receiveShadow = false) => {
+      if (!matrices.length) return;
+      const inst = new THREE.InstancedMesh(geo, mat, matrices.length);
+      for (let i = 0; i < matrices.length; i++) inst.setMatrixAt(i, matrices[i]);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.receiveShadow = receiveShadow;
+      inst.frustumCulled = false;
+      this.scene.add(inst);
+    };
+
+    addInstanced(new THREE.BoxGeometry(1.5, 0.16, 1), ballastMat, balMatrices, true);
+    addInstanced(new THREE.BoxGeometry(0.08, 0.12, 1), railMat, railMatrices, false);
+    addInstanced(sleeperGeo, sleeperMat, slpMatrices, true);
 
     // 5-Arch Stone Viaduct with Extruded Semicircular Arches, Parapets & Pier Buttresses
     const stoneMat = new THREE.MeshStandardMaterial({
