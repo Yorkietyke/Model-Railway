@@ -3155,6 +3155,13 @@ class RailwayAudio {
     this.noiseBuffer = null;
     this.masterFilter = null;
     this.dieselOsc = null;
+    this.dieselSubOsc = null;
+    this.dieselSubGain = null;
+    this.dieselFilter = null;
+    this.dieselPulseGain = null;
+    this.dieselLfo = null;
+    this.dieselLfoDepth = null;
+    this.dieselFilterLfoDepth = null;
     this.dieselGain = null;
     this.chuffTimer = 0;
     this.bellTimer = 0;
@@ -3210,20 +3217,50 @@ class RailwayAudio {
       data[i] = Math.random() * 2 - 1;
     }
 
-    // Continuous subtle diesel hum (modulated by active diesel speed + 3D spatial pan)
+    // Soft rhythmic diesel engine thrum (modulated by active diesel speed + 3D spatial pan)
+    // Uses a warm triangle prime-mover oscillator + subtle fifth harmonic, shaped by
+    // a resonant low-pass filter and an LFO that pulses amplitude and filter warmth.
     this.dieselOsc = this.ctx.createOscillator();
-    this.dieselOsc.type = 'sawtooth';
-    this.dieselOsc.frequency.value = 46;
+    this.dieselOsc.type = 'triangle';
+    this.dieselOsc.frequency.value = 54;
 
-    const dieselFilter = this.ctx.createBiquadFilter();
-    dieselFilter.type = 'lowpass';
-    dieselFilter.frequency.value = 140;
+    this.dieselSubOsc = this.ctx.createOscillator();
+    this.dieselSubOsc.type = 'sine';
+    this.dieselSubOsc.frequency.value = 81;
+
+    this.dieselSubGain = this.ctx.createGain();
+    this.dieselSubGain.gain.value = 0.35;
+
+    this.dieselFilter = this.ctx.createBiquadFilter();
+    this.dieselFilter.type = 'lowpass';
+    this.dieselFilter.frequency.value = 165;
+    this.dieselFilter.Q.value = 2.2;
+
+    this.dieselPulseGain = this.ctx.createGain();
+    this.dieselPulseGain.gain.value = 0.56;
+
+    this.dieselLfo = this.ctx.createOscillator();
+    this.dieselLfo.type = 'sine';
+    this.dieselLfo.frequency.value = 5.6;
+
+    this.dieselLfoDepth = this.ctx.createGain();
+    this.dieselLfoDepth.gain.value = 0.42;
+
+    this.dieselFilterLfoDepth = this.ctx.createGain();
+    this.dieselFilterLfoDepth.gain.value = 55;
 
     this.dieselGain = this.ctx.createGain();
     this.dieselGain.gain.value = 0;
 
-    this.dieselOsc.connect(dieselFilter);
-    dieselFilter.connect(this.dieselGain);
+    this.dieselOsc.connect(this.dieselFilter);
+    this.dieselSubOsc.connect(this.dieselSubGain);
+    this.dieselSubGain.connect(this.dieselFilter);
+    this.dieselFilter.connect(this.dieselPulseGain);
+    this.dieselLfo.connect(this.dieselLfoDepth);
+    this.dieselLfoDepth.connect(this.dieselPulseGain.gain);
+    this.dieselLfo.connect(this.dieselFilterLfoDepth);
+    this.dieselFilterLfoDepth.connect(this.dieselFilter.frequency);
+    this.dieselPulseGain.connect(this.dieselGain);
     if (this.ctx.createStereoPanner) {
       this.dieselPanner = this.ctx.createStereoPanner();
       this.dieselGain.connect(this.dieselPanner);
@@ -3232,6 +3269,8 @@ class RailwayAudio {
       this.dieselGain.connect(this.sfxGain);
     }
     this.dieselOsc.start();
+    this.dieselSubOsc.start();
+    this.dieselLfo.start();
 
     // Looping ambient weather soundscape (rain patter / winter wind)
     this.ambientSrc = this.ctx.createBufferSource();
@@ -3395,11 +3434,13 @@ class RailwayAudio {
       }
     }
 
-    // Diesel engine rumble for selected diesel or fastest moving diesel
+    // Soft rhythmic diesel engine thrum for selected diesel or fastest moving diesel
     let dieselSpeed = 0;
     let isDiesel = false;
+    let selectedIsDiesel = false;
     if (sel && sel.type !== 'steam' && !sel.derailed) {
       isDiesel = true;
+      selectedIsDiesel = true;
       dieselSpeed = Math.abs(sel.speed);
     } else {
       for (const t of trains) {
@@ -3413,10 +3454,16 @@ class RailwayAudio {
     if (this.dieselPanner) {
       this.dieselPanner.pan.setTargetAtTime(Math.max(-0.85, Math.min(0.85, this.spatial.trainPan || 0)), now, 0.08);
     }
-    if (isDiesel && (dieselSpeed > 0.5 || (sel && sel.throttle > 0))) {
-      const targetFreq = 42 + dieselSpeed * 0.45;
-      const targetGain = (0.025 + Math.min(0.05, dieselSpeed * 0.0007)) * (this.spatial.trainGain ?? 1);
+    if (isDiesel && (dieselSpeed > 0.8 || (selectedIsDiesel && sel.throttle > 0))) {
+      const targetFreq = 54 + dieselSpeed * 0.42;
+      const targetLfoRate = 5.6 + Math.min(8.5, dieselSpeed * 0.11);
+      const targetCutoff = 165 + Math.min(130, dieselSpeed * 1.6);
+      const focusScale = selectedIsDiesel ? 1.0 : 0.5;
+      const targetGain = (0.011 + Math.min(0.022, dieselSpeed * 0.00032)) * (this.spatial.trainGain ?? 1) * focusScale;
       this.dieselOsc.frequency.setTargetAtTime(targetFreq, now, 0.1);
+      if (this.dieselSubOsc) this.dieselSubOsc.frequency.setTargetAtTime(targetFreq * 1.5, now, 0.1);
+      if (this.dieselLfo) this.dieselLfo.frequency.setTargetAtTime(targetLfoRate, now, 0.12);
+      if (this.dieselFilter) this.dieselFilter.frequency.setTargetAtTime(targetCutoff, now, 0.12);
       this.dieselGain.gain.setTargetAtTime(targetGain, now, 0.1);
     } else {
       this.dieselGain.gain.setTargetAtTime(0, now, 0.1);
