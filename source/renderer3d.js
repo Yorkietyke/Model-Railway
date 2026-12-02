@@ -208,9 +208,9 @@ export class RailwayRenderer3D {
   }
 
   _initTextures() {
-    // 1. Mottled Static-Grass Flocking (earthy olive/moss/soil variation, no flat neon green)
+    // 1. Rich Mottled Static-Grass Flocking (deep English meadow greens + soil/moss)
     const grassPair = this._makePBRTextures(256, 256, 10, 6, (ctx, bctx, w, h) => {
-      ctx.fillStyle = '#3d592a';
+      ctx.fillStyle = '#294818';
       ctx.fillRect(0, 0, w, h);
       bctx.fillStyle = '#808080';
       bctx.fillRect(0, 0, w, h);
@@ -219,13 +219,13 @@ export class RailwayRenderer3D {
         const x = Math.random() * w, y = Math.random() * h, r = 10 + Math.random() * 26;
         const g = ctx.createRadialGradient(x, y, 1, x, y, r);
         const isSoil = Math.random() < 0.25;
-        g.addColorStop(0, isSoil ? 'rgba(72,62,42,0.34)' : 'rgba(46,74,31,0.38)');
-        g.addColorStop(1, 'rgba(61,89,42,0)');
+        g.addColorStop(0, isSoil ? 'rgba(62,48,28,0.42)' : 'rgba(28,58,18,0.45)');
+        g.addColorStop(1, 'rgba(41,72,24,0)');
         ctx.fillStyle = g;
         ctx.fillRect(x - r, y - r, r * 2, r * 2);
       }
       // Fine static-grass flocking fibres
-      const tones = ['#2e461f', '#3a5727', '#4a6b31', '#5c7a3a', '#6d7c42', '#4d4632'];
+      const tones = ['#1b350f', '#244415', '#30561c', '#3d6623', '#4b6c29', '#3f3823'];
       for (let i = 0; i < 9000; i++) {
         const x = Math.random() * w, y = Math.random() * h;
         ctx.fillStyle = tones[Math.floor(Math.random() * tones.length)];
@@ -258,11 +258,11 @@ export class RailwayRenderer3D {
 
     // 3. Granite Ballast Gravel
     const ballastPair = this._makePBRTextures(128, 128, 1, 2, (ctx, bctx, w, h) => {
-      ctx.fillStyle = '#53514e';
+      ctx.fillStyle = '#474542';
       ctx.fillRect(0, 0, w, h);
       bctx.fillStyle = '#707070';
       bctx.fillRect(0, 0, w, h);
-      const chips = ['#353433', '#494744', '#635f59', '#777168', '#8b8173', '#6b5b49'];
+      const chips = ['#2a2928', '#3c3a37', '#56524c', '#6a645b', '#7d7365', '#5d4d3d'];
       for (let i = 0; i < 3600; i++) {
         const x = Math.random() * w, y = Math.random() * h;
         const sz = 1 + Math.random() * 2.2;
@@ -274,9 +274,9 @@ export class RailwayRenderer3D {
       }
     });
 
-    // 4. Weathered Victorian Red Brick
+    // 4. Deep Weathered Victorian Red Brick
     const brickPair = this._makePBRTextures(256, 256, 3, 2, (ctx, bctx, w, h) => {
-      ctx.fillStyle = '#8b8274'; // mortar
+      ctx.fillStyle = '#746c60'; // mortar
       ctx.fillRect(0, 0, w, h);
       bctx.fillStyle = '#383838'; // recessed mortar
       bctx.fillRect(0, 0, w, h);
@@ -286,10 +286,10 @@ export class RailwayRenderer3D {
         for (let col = -1; col <= w / bw; col++) {
           const x = col * bw + offset;
           const y = row * bh;
-          const shade = (Math.random() - 0.5) * 26;
-          const r = Math.min(255, Math.max(0, 134 + shade));
-          const g = Math.min(255, Math.max(0, 58 + shade * 0.5));
-          const b = Math.min(255, Math.max(0, 44 + shade * 0.4));
+          const shade = (Math.random() - 0.5) * 24;
+          const r = Math.min(255, Math.max(0, 122 + shade));
+          const g = Math.min(255, Math.max(0, 38 + shade * 0.45));
+          const b = Math.min(255, Math.max(0, 26 + shade * 0.35));
           ctx.fillStyle = `rgb(${r | 0},${g | 0},${b | 0})`;
           ctx.fillRect(x + 2, y + 2, bw - 3, bh - 3);
           const bv = 185 + Math.floor(Math.random() * 45);
@@ -512,38 +512,114 @@ export class RailwayRenderer3D {
         ctx.stroke();
       }
     }
-    return new THREE.CanvasTexture(c);
+    const ctex = new THREE.CanvasTexture(c);
+    ctex.encoding = THREE.sRGBEncoding;
+    return ctex;
   }
 
   _createWallpaperTexture() {
+    // Rich British heritage Georgian stripe wallpaper with subtle gold pinstripe & damask diamond
     const c = document.createElement('canvas');
-    c.width = 128; c.height = 128;
+    c.width = 256; c.height = 256;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#d6ddd2'; // Soft modern sage-cream
-    ctx.fillRect(0, 0, 128, 128);
-    ctx.fillStyle = '#cad3c5';
-    for (let x = 0; x < 128; x += 16) {
-      ctx.fillRect(x, 0, 4, 128);
+    ctx.fillStyle = '#3b4a44'; // Deep heritage Brunswick slate-sage
+    ctx.fillRect(0, 0, 256, 256);
+    for (let x = 0; x < 256; x += 32) {
+      ctx.fillStyle = '#313f39';
+      ctx.fillRect(x, 0, 14, 256);
+      ctx.fillStyle = 'rgba(205, 174, 108, 0.22)'; // Subtle antique gold pinstripe
+      ctx.fillRect(x + 14, 0, 1.5, 256);
     }
-    ctx.fillStyle = 'rgba(130, 148, 126, 0.28)';
-    for (let x = 8; x < 128; x += 32) {
-      for (let y = 16; y < 128; y += 32) {
+    // Repeating subtle damask diamond motif
+    ctx.strokeStyle = 'rgba(215, 190, 130, 0.16)';
+    ctx.lineWidth = 1.5;
+    for (let x = 23; x < 256; x += 32) {
+      for (let y = 24; y < 256; y += 48) {
         ctx.beginPath();
-        ctx.arc(x, y, 3, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(x, y - 9);
+        ctx.lineTo(x + 6, y);
+        ctx.lineTo(x, y + 9);
+        ctx.lineTo(x - 6, y);
+        ctx.closePath();
+        ctx.stroke();
       }
     }
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(16, 4);
+    tex.repeat.set(14, 3);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  _createPosterTexture(title, subtitle, skyTop, skyBot, accentHex) {
+    // Procedural vintage British railway travel poster artwork
+    const c = document.createElement('canvas');
+    c.width = 320; c.height = 220;
+    const ctx = c.getContext('2d');
+
+    // Cream poster border
+    ctx.fillStyle = '#ede3cc';
+    ctx.fillRect(0, 0, 320, 220);
+
+    // Sky gradient
+    const sky = ctx.createLinearGradient(0, 12, 0, 140);
+    sky.addColorStop(0, skyTop);
+    sky.addColorStop(1, skyBot);
+    ctx.fillStyle = sky;
+    ctx.fillRect(12, 12, 296, 135);
+
+    // Sun / moon disc
+    ctx.fillStyle = 'rgba(255, 232, 165, 0.85)';
+    ctx.beginPath();
+    ctx.arc(248, 52, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rolling Yorkshire hills
+    ctx.fillStyle = '#2d4d2a';
+    ctx.beginPath();
+    ctx.moveTo(12, 147);
+    ctx.quadraticCurveTo(95, 86, 185, 128);
+    ctx.quadraticCurveTo(255, 92, 308, 122);
+    ctx.lineTo(308, 147);
+    ctx.closePath();
+    ctx.fill();
+
+    // Silhouette 5-arch stone viaduct + express steam plume
+    ctx.fillStyle = '#3a322a';
+    ctx.fillRect(12, 118, 296, 10);
+    for (let x = 22; x < 300; x += 48) {
+      ctx.fillRect(x, 128, 12, 20);
+    }
+    ctx.fillStyle = '#181a1c';
+    ctx.fillRect(110, 106, 95, 12); // train silhouette
+    ctx.fillStyle = 'rgba(248, 244, 236, 0.82)';
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath();
+      ctx.arc(105 - i * 13, 98 - i * 5, 7 + i * 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Coloured title banner at bottom
+    ctx.fillStyle = accentHex;
+    ctx.fillRect(12, 149, 296, 59);
+    ctx.fillStyle = '#f8f1dd';
+    ctx.font = 'bold 21px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(title, 160, 176);
+    ctx.fillStyle = '#f0d27a';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText(subtitle, 160, 196);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
     return tex;
   }
 
   _buildChair(x, z, rotY, fabricHex) {
     const g = new THREE.Group();
-    const legMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.7 });
-    const fabMat = new THREE.MeshStandardMaterial({ color: fabricHex, roughness: 0.85 });
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x5c3c20, roughness: 0.65 });
+    const fabMat = new THREE.MeshStandardMaterial({ color: fabricHex, roughness: 0.85, envMapIntensity: 0.35 });
 
     // 4 Tapered Wooden Legs
     for (const [lx, lz] of [[-4.8, -4.5], [4.8, -4.5], [-4.8, 4.5], [4.8, 4.5]]) {
@@ -576,28 +652,30 @@ export class RailwayRenderer3D {
   }
 
   _buildEnvironment() {
-    // 1. Modern Oak Hardwood Floor
+    // 1. Rich Oak Hardwood Floor
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(250, 190),
-      new THREE.MeshStandardMaterial({ map: this._createWoodFloorTexture(), roughness: 0.65 })
+      new THREE.MeshStandardMaterial({ map: this._createWoodFloorTexture(), roughness: 0.58, envMapIntensity: 0.5 })
     );
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -28;
     floor.receiveShadow = true;
     this.scene.add(floor);
 
-    // 2. Woven Modern Area Rug / Carpet underneath the layout
+    // 2. Woven Heritage Area Rug underneath the layout
     const rug = new THREE.Mesh(
       new THREE.BoxGeometry(184, 0.25, 116),
-      new THREE.MeshStandardMaterial({ map: this._createCarpetTexture(), roughness: 0.95 })
+      new THREE.MeshStandardMaterial({ map: this._createCarpetTexture(), color: 0x9c8672, roughness: 0.95, envMapIntensity: 0.2 })
     );
     rug.position.set(0, -27.85, 0);
     rug.receiveShadow = true;
     this.scene.add(rug);
 
-    // 3. Living Room Wallpapered Walls & White Skirting Boards
-    const wallMat = new THREE.MeshStandardMaterial({ map: this._createWallpaperTexture(), roughness: 0.9 });
-    const skirtMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.5 });
+    // 3. Heritage Living Room Walls: Georgian Wallpaper + Oak Wainscoting, Dado Rail & Cornice
+    const wallMat = new THREE.MeshStandardMaterial({ map: this._createWallpaperTexture(), roughness: 0.88, envMapIntensity: 0.25 });
+    const wainscotMat = new THREE.MeshStandardMaterial({ color: 0x4b3320, roughness: 0.68, envMapIntensity: 0.35 });
+    const dadoMat = new THREE.MeshStandardMaterial({ color: 0x3b2616, roughness: 0.55, envMapIntensity: 0.45 });
+    const corniceMat = new THREE.MeshStandardMaterial({ color: 0xe6decb, roughness: 0.6, envMapIntensity: 0.3 });
     const wallSpecs = [
       { w: 250, h: 82, x: 0, z: -95, ry: 0 },          // North Wall
       { w: 250, h: 82, x: 0, z: 95, ry: Math.PI },     // South Wall
@@ -611,20 +689,40 @@ export class RailwayRenderer3D {
       wall.receiveShadow = true;
       this.scene.add(wall);
 
-      const skirt = new THREE.Mesh(new THREE.BoxGeometry(ws.w, 2.8, 0.6), skirtMat);
+      // Lower Oak Wainscoting Panelling (from floor Y=-28 up to dado Y=-8)
+      const wainscot = new THREE.Mesh(new THREE.BoxGeometry(ws.w, 20, 0.6), wainscotMat);
+      wainscot.position.set(ws.x, -18, ws.z);
+      wainscot.rotation.y = ws.ry;
+      wainscot.receiveShadow = true;
+      this.scene.add(wainscot);
+
+      // Dark Oak Dado Rail at Y=-8
+      const dado = new THREE.Mesh(new THREE.BoxGeometry(ws.w, 1.4, 1.2), dadoMat);
+      dado.position.set(ws.x, -8, ws.z);
+      dado.rotation.y = ws.ry;
+      this.scene.add(dado);
+
+      // Skirting Board at Floor
+      const skirt = new THREE.Mesh(new THREE.BoxGeometry(ws.w, 2.8, 1.0), dadoMat);
       skirt.position.set(ws.x, -26.6, ws.z);
       skirt.rotation.y = ws.ry;
       this.scene.add(skirt);
+
+      // Crown Cornice Moulding along Ceiling
+      const cornice = new THREE.Mesh(new THREE.BoxGeometry(ws.w, 2.2, 1.4), corniceMat);
+      cornice.position.set(ws.x, 52.8, ws.z);
+      cornice.rotation.y = ws.ry;
+      this.scene.add(cornice);
     }
 
-    // 4. Large Picture Window & Linen Curtains (North Wall)
+    // 4. Large Picture Window & Deep Velvet Curtains with Brass Pole (North Wall)
     this.windowGlassMat = new THREE.MeshBasicMaterial({ color: 0xaed4f2 });
     const winGlass = new THREE.Mesh(new THREE.PlaneGeometry(46, 28), this.windowGlassMat);
     winGlass.position.set(0, 14, -94.4);
     this.scene.add(winGlass);
 
     // Window Frame & Mullions
-    const frameMat = new THREE.MeshStandardMaterial({ color: 0xf6f4ef });
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0xebe4d4, roughness: 0.55 });
     for (const [fx, fy, fw, fh] of [
       [0, 28.4, 48, 1.2], [0, -0.4, 48, 1.4], [-23.4, 14, 1.2, 28.8], [23.4, 14, 1.2, 28.8], [0, 14, 0.8, 28]
     ]) {
@@ -632,25 +730,45 @@ export class RailwayRenderer3D {
       bar.position.set(fx, fy, -94.2);
       this.scene.add(bar);
     }
-    const curtainMat = new THREE.MeshStandardMaterial({ color: 0xded7c8, roughness: 0.9 });
+    const brassRailMat = new THREE.MeshStandardMaterial({ color: 0xd9b040, metalness: 0.88, roughness: 0.22 });
+    const curtainPole = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 66, 12), brassRailMat);
+    curtainPole.rotation.z = Math.PI / 2;
+    curtainPole.position.set(0, 31.2, -92.8);
+    this.scene.add(curtainPole);
+    for (const fx of [-33.5, 33.5]) {
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 10), brassRailMat);
+      finial.position.set(fx, 31.2, -92.8);
+      this.scene.add(finial);
+    }
+
+    const curtainMat = new THREE.MeshStandardMaterial({ color: 0x6e1f24, roughness: 0.88, envMapIntensity: 0.25 });
     for (const cx of [-28, 28]) {
-      const curt = new THREE.Mesh(new THREE.BoxGeometry(7.5, 58, 1.6), curtainMat);
-      curt.position.set(cx, 2, -93.6);
+      const curt = new THREE.Mesh(new THREE.BoxGeometry(8.5, 59, 1.8), curtainMat);
+      curt.position.set(cx, 1.5, -93.4);
       curt.castShadow = true;
       this.scene.add(curt);
     }
 
-    // 5. Framed Wall Art (West & East Walls)
-    const artFrameMat = new THREE.MeshStandardMaterial({ color: 0x3a2c20 });
-    const artCanvasMat = new THREE.MeshStandardMaterial({ color: 0xd99b52 });
-    for (const [ax, ary] of [[-124.2, Math.PI / 2], [124.2, -Math.PI / 2]]) {
-      const f = new THREE.Mesh(new THREE.BoxGeometry(18, 13, 0.6), artFrameMat);
-      f.position.set(ax, 12, 0);
-      f.rotation.y = ary;
+    // 5. Framed Vintage British Railway Travel Posters (North, West & East Walls)
+    const artFrameMat = new THREE.MeshStandardMaterial({ color: 0x2b1d12, roughness: 0.55 });
+    const posterSpecs = [
+      { x: -124.2, y: 14, z: 0, ry: Math.PI / 2, w: 22, h: 15, title: 'YORKSHIRE DALES', sub: 'BY RAIL TO OAKWORTH', s1: '#1e4a7a', s2: '#e6a55c', acc: '#1a5230' },
+      { x: 124.2, y: 14, z: 0, ry: -Math.PI / 2, w: 22, h: 15, title: 'EAST COAST EXPRESS', sub: 'LONDON TO EDINBURGH', s1: '#122f5e', s2: '#d67e46', acc: '#7a1f24' },
+      { x: -64, y: 15, z: -94.2, ry: 0, w: 20, h: 14, title: 'SCOTSMAN FLYER', sub: 'NON-STOP HERITAGE LINE', s1: '#1c4f6b', s2: '#f0c478', acc: '#1c4d2c' },
+      { x: 64, y: 15, z: -94.2, ry: 0, w: 20, h: 14, title: 'WESTERN RIVIERA', sub: 'STEAM ACROSS THE VIADUCT', s1: '#263a66', s2: '#e39452', acc: '#5e2c1b' }
+    ];
+    for (const ps of posterSpecs) {
+      const f = new THREE.Mesh(new THREE.BoxGeometry(ps.w + 1.8, ps.h + 1.8, 0.7), artFrameMat);
+      f.position.set(ps.x, ps.y, ps.z);
+      f.rotation.y = ps.ry;
+      f.castShadow = true;
       this.scene.add(f);
-      const c = new THREE.Mesh(new THREE.BoxGeometry(15.5, 10.5, 0.7), artCanvasMat);
-      c.position.set(ax, 12, 0);
-      c.rotation.y = ary;
+
+      const pTex = this._createPosterTexture(ps.title, ps.sub, ps.s1, ps.s2, ps.acc);
+      const pMat = new THREE.MeshStandardMaterial({ map: pTex, roughness: 0.45, envMapIntensity: 0.35 });
+      const c = new THREE.Mesh(new THREE.BoxGeometry(ps.w, ps.h, 0.82), pMat);
+      c.position.set(ps.x, ps.y, ps.z);
+      c.rotation.y = ps.ry;
       this.scene.add(c);
     }
 
@@ -1999,21 +2117,20 @@ export class RailwayRenderer3D {
   }
 
   _buildInteractiveMarkers() {
-    // Turnouts
+    const housingMat = new THREE.MeshStandardMaterial({ color: 0x111315, roughness: 0.65, metalness: 0.35 });
+
+    // Turnouts (vivid traffic-light green / amber indicators bypassing ACES desaturation)
     for (const t of this.network.turnouts.values()) {
       const node = this.network.nodes.get(t.id);
       if (!node) continue;
       const p = to3D(node.x, node.y, node.z || 0);
 
-      const box = new THREE.Mesh(
-        new THREE.BoxGeometry(0.9, 0.4, 0.6),
-        new THREE.MeshStandardMaterial({ color: 0x181a1c })
-      );
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.4, 0.6), housingMat);
       box.position.set(p.x, p.y + 0.2, p.z + 0.9);
       this.scene.add(box);
 
-      const indMat = new THREE.MeshBasicMaterial({ color: 0x35d461 });
-      const ind = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 10), indMat);
+      const indMat = new THREE.MeshBasicMaterial({ color: 0x00ee38, toneMapped: false });
+      const ind = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 12), indMat);
       ind.position.set(p.x, p.y + 0.65, p.z + 0.9);
       ind.userData = { type: 'turnout', id: t.id, label: t.label };
       this.scene.add(ind);
@@ -2021,7 +2138,7 @@ export class RailwayRenderer3D {
       this.interactiveMeshes.push(ind);
     }
 
-    // Signals
+    // Signals (British colour-light post + dark target head + vivid traffic-light red/amber/green lamp)
     for (const sig of this.network.signals) {
       const seg = this.network.segments.get(sig.segId);
       if (!seg) continue;
@@ -2032,17 +2149,22 @@ export class RailwayRenderer3D {
       sig._screenX = sp.x + nx;
       sig._screenY = sp.y + ny;
 
-      const post = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.12, 0.14, 2.5, 8),
-        new THREE.MeshStandardMaterial({ color: 0x2b2e33 })
-      );
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 2.5, 8), housingMat);
       post.position.set(p.x, p.y + 1.25, p.z);
       post.castShadow = true;
       this.scene.add(post);
 
-      const lampMat = new THREE.MeshBasicMaterial({ color: 0x30d158 });
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 10), lampMat);
-      lamp.position.set(p.x, p.y + 2.5, p.z);
+      // Matte black colour-light signal head housing for high-contrast traffic-light pop
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.36, 14), housingMat);
+      head.rotation.x = Math.PI / 2;
+      head.rotation.z = -sp.angle;
+      head.position.set(p.x, p.y + 2.52, p.z);
+      head.castShadow = true;
+      this.scene.add(head);
+
+      const lampMat = new THREE.MeshBasicMaterial({ color: 0x00ee38, toneMapped: false });
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.40, 12, 12), lampMat);
+      lamp.position.set(p.x, p.y + 2.52, p.z);
       lamp.userData = { type: 'signal', id: sig.id, label: sig.name };
       this.scene.add(lamp);
       this.signalLights.set(sig.id, lampMat);
@@ -2361,7 +2483,7 @@ export class RailwayRenderer3D {
     });
 
     if (v.kind === 'loco_a3' || v.kind === 'loco_gwr') {
-      const locoCol = v.kind === 'loco_gwr' ? 0x174526 : 0x2f7d2b;
+      const locoCol = v.kind === 'loco_gwr' ? 0x0c361a : 0x1b6e19;
       const bodyMat = this._makeEnamelMat(locoCol, 0.24);
 
       // Running Plate (Footplate) with livery lining edge
@@ -2460,7 +2582,7 @@ export class RailwayRenderer3D {
       g.add(cabStripe);
     } else if (v.kind === 'loco_a4') {
       // Streamlined LNER Class A4 "Mallard" in Deep Glossy Garter Blue
-      const garterMat = this._makeEnamelMat(0x164d94, 0.20);
+      const garterMat = this._makeEnamelMat(0x0a3c8c, 0.20);
       const casing = new THREE.Mesh(new THREE.CylinderGeometry(0.49, 0.50, L * 0.62, 20), garterMat);
       casing.rotation.z = Math.PI / 2;
       casing.position.set(L * 0.02, 1.05, 0);
@@ -2529,7 +2651,7 @@ export class RailwayRenderer3D {
       trim.position.set(-L * 0.05, 0.72, 0);
       g.add(trim);
     } else if (v.kind === 'loco_47' || v.kind === 'loco_55') {
-      const bodyCol = v.kind === 'loco_55' ? 0x165232 : 0x14417a;
+      const bodyCol = v.kind === 'loco_55' ? 0x0c4524 : 0x0b3570;
       const bodyMat = this._makeEnamelMat(bodyCol, 0.25);
       const roofMat = new THREE.MeshStandardMaterial({ color: 0x383c42, metalness: 0.3, roughness: 0.62 });
       const bodyLen = L * (v.kind === 'loco_55' ? 0.78 : 0.98);
@@ -3033,13 +3155,13 @@ export class RailwayRenderer3D {
     const isSnow = atm === 'winter_snow';
     this.isDusk = isNightish;
 
-    // 5 Weather & Time-of-Day Presets (tuned for ACESFilmicToneMapping + sRGB)
+    // 5 Weather & Time-of-Day Presets (rich, deep colours under ACESFilmicToneMapping + sRGB)
     const presets = {
-      morning:     { bg: 0xebd9c0, sunHex: 0xffd29a, sun: 1.38, hemi: 0.44, amb: 0.16, rim: 0.24, exp: 1.00, win: 0xffd7a8, lamp: 0.55, dusk: 0.40 },
-      daylight:    { bg: 0xd8cfc2, sunHex: 0xffe9c8, sun: 1.55, hemi: 0.48, amb: 0.18, rim: 0.28, exp: 1.05, win: 0xaed4f2, lamp: 0.30, dusk: 0.0  },
-      dusk:        { bg: 0x161b2c, sunHex: 0xff9a52, sun: 0.42, hemi: 0.22, amb: 0.10, rim: 0.18, exp: 0.86, win: 0x2b3659, lamp: 1.55, dusk: 2.10 },
-      rainy_night: { bg: 0x090d18, sunHex: 0x7b98c4, sun: 0.20, hemi: 0.15, amb: 0.08, rim: 0.14, exp: 0.78, win: 0x10182a, lamp: 1.80, dusk: 2.45 },
-      winter_snow: { bg: 0xc2d1e0, sunHex: 0xebf3ff, sun: 1.18, hemi: 0.52, amb: 0.20, rim: 0.30, exp: 1.00, win: 0xd9e8f5, lamp: 1.05, dusk: 1.35 }
+      morning:     { bg: 0xd9c2a3, sunHex: 0xffca8a, sun: 1.32, hemi: 0.34, amb: 0.11, rim: 0.20, exp: 0.92, win: 0xffd7a8, lamp: 0.55, dusk: 0.45 },
+      daylight:    { bg: 0x2a241e, sunHex: 0xffe6be, sun: 1.48, hemi: 0.36, amb: 0.12, rim: 0.22, exp: 0.94, win: 0x8ec2eb, lamp: 0.30, dusk: 0.0  },
+      dusk:        { bg: 0x121726, sunHex: 0xff8d42, sun: 0.40, hemi: 0.18, amb: 0.08, rim: 0.16, exp: 0.84, win: 0x263154, lamp: 1.55, dusk: 2.25 },
+      rainy_night: { bg: 0x070b14, sunHex: 0x7090bf, sun: 0.18, hemi: 0.13, amb: 0.07, rim: 0.12, exp: 0.78, win: 0x0d1526, lamp: 1.80, dusk: 2.60 },
+      winter_snow: { bg: 0xb0c3d6, sunHex: 0xe6f0ff, sun: 1.12, hemi: 0.42, amb: 0.14, rim: 0.24, exp: 0.93, win: 0xd4e5f5, lamp: 1.05, dusk: 1.40 }
     };
     const pr = presets[atm] || presets.daylight;
     const blend = Math.min(1, dt * 6);
@@ -3064,7 +3186,7 @@ export class RailwayRenderer3D {
       cone.visible = isNightish || isSnow;
     }
     // Frost trees, ground grass & roofs in Winter Snow mode; illuminate station/buffer lamps
-    const baseLeafHex = [0x264b1e, 0x345e25, 0x456e2f];
+    const baseLeafHex = [0x1a3d14, 0x264e1b, 0x346122];
     const snowLeafHex = [0xc2d3ce, 0xd1dfdb, 0xdfe9e7];
     for (let i = 0; i < this.leafMaterials.length; i++) {
       this.leafMaterials[i].color.setHex(isSnow ? snowLeafHex[i % 3] : baseLeafHex[i % 3]);
@@ -3080,7 +3202,7 @@ export class RailwayRenderer3D {
     const lampsLit = isNightish || isSnow;
     for (const bm of this.lampBulbMats) bm.color.setHex(lampsLit ? 0xffe49e : 0x8a8c88);
     for (const hl of this.lampHalos) hl.visible = lampsLit;
-    for (const bl of this.bufferLampMats) bl.color.setHex(lampsLit ? 0xff3b30 : 0x6b1e1a);
+    for (const bl of this.bufferLampMats) bl.color.setHex(lampsLit ? 0xff1212 : 0x6b1210);
     if (this.clockHands) {
       this.clockHands.minute.rotation.z = -((this.simMinutes % 60) / 60) * Math.PI * 2;
       this.clockHands.hour.rotation.z = -((this.simMinutes / 60) % 12 / 12) * Math.PI * 2;
@@ -3133,7 +3255,7 @@ export class RailwayRenderer3D {
       const blink = Math.floor(lc.flashTimer) % 2;
       for (const b of this.crossingBeacons) {
         const lit = flashing && (b.phase === blink);
-        b.mat.color.setHex(lit ? 0xff2b2b : 0x3a1010);
+        b.mat.color.setHex(lit ? 0xff0808 : 0x3a0c0c);
       }
     }
 
@@ -3142,15 +3264,15 @@ export class RailwayRenderer3D {
       this.turntableGroup.rotation.y = -this.network.turntable.currentAngle;
     }
 
-    // Update Turnout & Signal colors
+    // Update Turnout & Signal colors (vivid traffic-light green / amber / red)
     for (const t of this.network.turnouts.values()) {
       const mat = this.turnoutIndicators.get(t.id);
-      if (mat) mat.color.setHex(t.state === 'normal' ? 0x35d461 : 0xf2c94c);
+      if (mat) mat.color.setHex(t.state === 'normal' ? 0x00ee38 : 0xffaa00);
     }
     for (const sig of this.network.signals) {
       const mat = this.signalLights.get(sig.id);
       if (mat) {
-        mat.color.setHex(sig.aspect === 'red' ? 0xff3b30 : sig.aspect === 'amber' ? 0xff9f0a : 0x30d158);
+        mat.color.setHex(sig.aspect === 'red' ? 0xff0808 : sig.aspect === 'amber' ? 0xffaa00 : 0x00ee38);
       }
     }
 
