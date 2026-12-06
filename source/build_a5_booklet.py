@@ -815,7 +815,7 @@ HTML = f"""<!DOCTYPE html>
   <h2 class="sub-title">Weather, Spatial Audio, Timetable &amp; Save</h2>
   <ul>
     <li><strong>5 Weather Modes (<code>L</code>):</strong> Daylight, Dusk, Rainy Night (3D rain, station halos &amp; rain patter), <strong>Winter Snow</strong> (3D snow, frosted grass/roofs &amp; wind), and Morning (dawn birdsong).</li>
-    <li><strong>Spatial Audio (<code>M</code>) &amp; Operations:</strong> 3D stereo-panned chuffs, soft rhythmic diesel thrum, whistles, station clock/chime, crossing bell &amp; tunnel acoustics; <strong>Timetable Service Mode</strong> (Start Day, Pause, 0.5&times;&ndash;4&times; Speed, Debrief, JSON Editor), <strong>Inglenook Orders</strong> &amp; <strong>+ Save Route</strong>.</li>
+    <li><strong>Spatial Audio (<code>M</code>) &amp; Operations:</strong> 3D stereo-panned chuffs, soft rhythmic diesel thrum, whistles, station clock/chime, crossing bell &amp; tunnel acoustics; <strong>Timetable Service Mode</strong> (Start Day, <strong>Station PA</strong> <code>A</code>, Pause, 0.5&times;&ndash;4&times; Speed, Debrief, JSON Editor), <strong>Inglenook Orders</strong> &amp; <strong>+ Save Route</strong>.</li>
     <li><strong>Photo, GFX &amp; Save:</strong> Capture PNG postcards (<strong>Photo</strong>), toggle <strong>GFX: High/Eco</strong> (fast instanced track rendering), or <strong>Save/Load</strong> &amp; <strong>Export/Import</strong> <code>.json</code>.</li>
   </ul>
 
@@ -1224,7 +1224,8 @@ HTML = f"""<!DOCTYPE html>
     Scotsman runs Oakworth P1 &rarr; South Central while the Deltic runs South
     Central &rarr; Oakworth P1, then each works local laps on its new circuit.
     Use <strong>Pause</strong>, <strong>Speed</strong>
-    and <strong>Restart Day</strong>, then switch the signaller to
+    and <strong>Restart Day</strong>, toggle <strong>Station PA</strong> (<code>A</code>)
+    for departure/arrival announcements, then switch the signaller to
     <strong>MANUAL</strong> with <code>Y</code> and grant each route with
     <code>G</code>. Open <strong>Editor</strong> to import/export your own JSON
     timetable, or drive <strong>43002 HST</strong>, <strong>6000 King George V</strong>
@@ -1249,8 +1250,8 @@ HTML = f"""<!DOCTYPE html>
       <tr><td><code>1</code>&ndash;<code>9</code> / <code>V</code></td><td>Views (<code>8</code>=Cab) / Spotter</td><td><code>Space</code></td><td>Whistle / Horn</td></tr>
       <tr><td><code>Arrows</code> / <code>Q</code> <code>E</code></td><td>Pan / Orbit Yaw</td><td><code>+</code> / <code>&minus;</code></td><td>Zoom In / Out</td></tr>
       <tr><td><code>Tab</code> / <code>[</code> / <code>]</code></td><td>Switch Locomotive</td><td><code>W</code> / <code>S</code></td><td>Throttle Up / Down</td></tr>
-      <tr><td><code>F</code> / <code>H</code> / <code>Esc</code></td><td>Cinema / Hide / Exit</td><td><code>C</code></td><td>Cinema Mini HUD</td></tr>
-      <tr><td><code>L</code> / <code>M</code></td><td>Weather (5) / Audio</td><td><code>U</code> / <code>T</code></td><td>Uncouple / Turntable</td></tr>
+      <tr><td><code>F</code> / <code>H</code> / <code>Esc</code></td><td>Cinema / Hide / Exit</td><td><code>C</code> / <code>D</code></td><td>Cinema HUD / Timetable</td></tr>
+      <tr><td><code>L</code> / <code>M</code> / <code>A</code></td><td>Weather / Audio / Station PA</td><td><code>U</code> / <code>T</code></td><td>Uncouple / Turntable</td></tr>
       <tr><td><code>B</code> / <code>P</code></td><td>Signal Box / PiP Cab</td><td><code>R</code> / <code>X</code> / <code>?</code></td><td>Reset / Stop / Help</td></tr>
       <tr><td><code>G</code> / <code>Shift+G</code></td><td>Grant Route / Grant All</td><td><code>Y</code></td><td>Signaller Auto / Manual</td></tr>
     </tbody>

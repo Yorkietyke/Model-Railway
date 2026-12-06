@@ -30,6 +30,28 @@ export class RailwayAudio {
     this.effectsVolume = 2.5;
     this.birdTimer = 2.0;
     this.spatial = { trainGain: 1, trainPan: 0, crossingGain: 1, crossingPan: 0 };
+
+    // Timetable Station Public Address (PA) announcer state
+    this.paEnabled = true;
+    this.paQueue = [];
+    this.paSpeaking = false;
+    this.paVoice = null;
+    this.paChimeTimer = null;
+    this.paSafetyTimer = null;
+    this.paGapTimer = null;
+    this.paMinTimer = null;
+    this.paVariantIdx = 0;
+    this.paToken = 0;
+    this.onPAStateChange = null;
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      try {
+        if (window.speechSynthesis.addEventListener) {
+          window.speechSynthesis.addEventListener('voiceschanged', () => this._pickPAVoice());
+        } else {
+          window.speechSynthesis.onvoiceschanged = () => this._pickPAVoice();
+        }
+      } catch (_) {}
+    }
   }
 
   init() {
@@ -595,5 +617,387 @@ export class RailwayAudio {
     gain.connect(this._fxDest());
     src.start(now);
     src.stop(now + 0.52);
+  }
+
+  // ---------------------------------------------------------------------
+  // Timetable Station Public Address (PA) Announcements
+  // ---------------------------------------------------------------------
+
+  unlockPA() {
+    this.init();
+    if (this.ctx && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted')) {
+      this.ctx.resume().catch(() => {});
+    }
+    this._pickPAVoice();
+  }
+
+  setPAEnabled(enabled) {
+    this.paEnabled = !!enabled;
+    if (!this.paEnabled) {
+      this.clearPA();
+    }
+    return this.paEnabled;
+  }
+
+  clearPA() {
+    this.paToken++;
+    this.paQueue = [];
+    this.paSpeaking = false;
+    if (this.paChimeTimer) {
+      clearTimeout(this.paChimeTimer);
+      this.paChimeTimer = null;
+    }
+    if (this.paSafetyTimer) {
+      clearTimeout(this.paSafetyTimer);
+      this.paSafetyTimer = null;
+    }
+    if (this.paGapTimer) {
+      clearTimeout(this.paGapTimer);
+      this.paGapTimer = null;
+    }
+    if (this.paMinTimer) {
+      clearTimeout(this.paMinTimer);
+      this.paMinTimer = null;
+    }
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch (_) {}
+    }
+    if (this.onPAStateChange) {
+      this.onPAStateChange({ active: false, stationLabel: '', text: '', kind: '' });
+    }
+  }
+
+  _pickPAVoice() {
+    if (typeof window === 'undefined' || !window.speechSynthesis) return null;
+    let voices = [];
+    try {
+      voices = window.speechSynthesis.getVoices() || [];
+    } catch (_) {
+      return null;
+    }
+    if (!voices.length) return null;
+
+    let best = null;
+    let bestScore = -Infinity;
+    for (const v of voices) {
+      const lang = (v.lang || '').toLowerCase();
+      const name = v.name || '';
+      let score = 0;
+      if (lang === 'en-gb' || lang === 'en_gb') score += 100;
+      else if (lang === 'en-au' || lang === 'en-ie' || lang === 'en-nz') score += 50;
+      else if (lang.startsWith('en')) score += 20;
+
+      if (/google uk english|libby|sonia|ryan|serena|martha|daniel|kate|arthur|oliver|hazel|george|british|\buk\b/i.test(name)) {
+        score += 40;
+      }
+      if (/espeak/i.test(name)) score -= 30;
+      if (v.localService && lang.startsWith('en')) score += 5;
+
+      if (score > bestScore) {
+        bestScore = score;
+        best = v;
+      }
+    }
+    this.paVoice = best;
+    return best;
+  }
+
+  playPAChime(kind = 'departure') {
+    this.init();
+    if (!this.ctx) return;
+    if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
+      this.ctx.resume().catch(() => {});
+    }
+    const now = this.ctx.currentTime;
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 260;
+
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 3400;
+
+    hp.connect(lp);
+    const outDest = this.compressor || this.ctx.destination;
+    lp.connect(outDest);
+
+    if (this.ctx.createDelay) {
+      const delay = this.ctx.createDelay(0.25);
+      delay.delayTime.value = 0.115;
+      const wetGain = this.ctx.createGain();
+      wetGain.gain.value = 0.22;
+      lp.connect(delay);
+      delay.connect(wetGain);
+      wetGain.connect(outDest);
+    }
+
+    const notes = kind === 'arrival'
+      ? [[783.99, 0], [659.25, 0.16], [523.25, 0.32]]
+      : [[523.25, 0], [659.25, 0.16], [783.99, 0.32]];
+
+    for (const [freq, off] of notes) {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + off);
+
+      const harmonic = this.ctx.createOscillator();
+      harmonic.type = 'sine';
+      harmonic.frequency.setValueAtTime(freq * 2, now + off);
+
+      const fundGain = this.ctx.createGain();
+      fundGain.gain.setValueAtTime(0.0008, now + off);
+      fundGain.gain.linearRampToValueAtTime(0.095, now + off + 0.015);
+      fundGain.gain.exponentialRampToValueAtTime(0.0008, now + off + 0.42);
+
+      const harmGain = this.ctx.createGain();
+      harmGain.gain.setValueAtTime(0.0004, now + off);
+      harmGain.gain.linearRampToValueAtTime(0.022, now + off + 0.012);
+      harmGain.gain.exponentialRampToValueAtTime(0.0004, now + off + 0.26);
+
+      osc.connect(fundGain);
+      harmonic.connect(harmGain);
+      fundGain.connect(hp);
+      harmGain.connect(hp);
+
+      osc.start(now + off);
+      osc.stop(now + off + 0.45);
+      harmonic.start(now + off);
+      harmonic.stop(now + off + 0.28);
+    }
+  }
+
+  _formatDisplayTime(minutes) {
+    if (minutes == null || !isFinite(minutes)) return '08:00';
+    const m = ((Math.round(minutes) % 1440) + 1440) % 1440;
+    const hh = String(Math.floor(m / 60)).padStart(2, '0');
+    const mm = String(Math.floor(m % 60)).padStart(2, '0');
+    return `${hh}:${mm}`;
+  }
+
+  _formatSpokenTime(minutes) {
+    if (minutes == null || !isFinite(minutes)) return 'oh eight hundred';
+    const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+    const m = ((Math.round(minutes) % 1440) + 1440) % 1440;
+    const hh = Math.floor(m / 60);
+    const mm = Math.floor(m % 60);
+    const hhStr = hh === 0 ? 'zero zero' : (hh < 10 ? `oh ${words[hh]}` : String(hh));
+    let mmStr;
+    if (mm === 0) mmStr = 'hundred';
+    else if (mm < 10) mmStr = `oh ${words[mm]}`;
+    else mmStr = String(mm);
+    return `${hhStr} ${mmStr}`;
+  }
+
+  _trainNames(service) {
+    const map = {
+      scotsman: { spoken: 'Flying Scotsman', display: 'Flying Scotsman', verb: 'hauled by' },
+      mallard: { spoken: 'Mallard', display: 'Mallard', verb: 'hauled by' },
+      deltic: { spoken: 'Deltic Alycidon', display: 'Deltic Alycidon', verb: 'hauled by' },
+      king: { spoken: 'King George the Fifth', display: 'King George V', verb: 'hauled by' },
+      class47: { spoken: 'Class 47', display: 'Class 47', verb: 'hauled by' },
+      hst125: { spoken: 'InterCity 125', display: 'InterCity 125', verb: 'worked by' },
+      shunter: { spoken: 'Class 08', display: 'Class 08', verb: 'hauled by' }
+    };
+    const hit = service && map[service.stock];
+    if (hit) return hit;
+    const fallback = (service && service.train && service.train.name) ? service.train.name : '';
+    return { spoken: fallback, display: fallback, verb: 'hauled by' };
+  }
+
+  _stationPhrase(st) {
+    if (!st) return 'the station';
+    const platMatch = st.platform && /^P(\d+)$/i.exec(st.platform);
+    if (platMatch) return `${st.name}, Platform ${platMatch[1]}`;
+    return st.name;
+  }
+
+  announceStation(payload, stationsMap, timeScale = 1) {
+    if (!this.paEnabled || !payload || !payload.service) return;
+    const svc = payload.service;
+    const station = stationsMap ? stationsMap[payload.stationKey] : null;
+    const origin = stationsMap ? stationsMap[payload.originKey] : null;
+    const dest = stationsMap ? stationsMap[payload.destinationKey] : null;
+
+    const stationPhrase = this._stationPhrase(station);
+    const originName = origin ? origin.name : (payload.originKey || 'origin');
+    const destPhrase = dest ? this._stationPhrase(dest) : (payload.destinationKey || 'destination');
+    const displayTime = this._formatDisplayTime(payload.bookedTime);
+    const spokenTime = this._formatSpokenTime(payload.bookedTime);
+    const svcKind = svc.type === 'express' ? 'express service' : 'passenger service';
+    const trainInfo = this._trainNames(svc);
+    const spokenLoco = trainInfo.spoken ? `, ${trainInfo.verb} ${trainInfo.spoken},` : '';
+    const displayLoco = trainInfo.display ? `, ${trainInfo.verb} ${trainInfo.display},` : '';
+    const isCircular = payload.originKey && payload.originKey === payload.destinationKey;
+    const delayMin = Math.round(payload.delay || 0);
+
+    let spokenText = '';
+    let displayText = '';
+
+    if (payload.kind === 'departure') {
+      const variant = this.paVariantIdx % 2;
+      this.paVariantIdx++;
+      if (isCircular) {
+        if (variant === 0) {
+          spokenText = `${stationPhrase}. The ${spokenTime} circular service${spokenLoco} is now departing. Please stand clear of the doors.`;
+          displayText = `${stationPhrase}. The ${displayTime} circular service${displayLoco} is now departing. Please stand clear of the doors.`;
+        } else {
+          spokenText = `Platform announcement at ${stationPhrase}. Stand clear please — the ${spokenTime} circular service${spokenLoco} is ready to depart.`;
+          displayText = `Platform announcement at ${stationPhrase}. Stand clear please — the ${displayTime} circular service${displayLoco} is ready to depart.`;
+        }
+      } else {
+        if (variant === 0) {
+          spokenText = `${stationPhrase}. The ${spokenTime} ${svcKind} to ${destPhrase}${spokenLoco} is now departing. Please stand clear of the doors.`;
+          displayText = `${stationPhrase}. The ${displayTime} ${svcKind} to ${destPhrase}${displayLoco} is now departing. Please stand clear of the doors.`;
+        } else {
+          spokenText = `Your attention please at ${stationPhrase}. The ${spokenTime} ${svcKind} for ${destPhrase}${spokenLoco} is now departing.`;
+          displayText = `Your attention please at ${stationPhrase}. The ${displayTime} ${svcKind} for ${destPhrase}${displayLoco} is now departing.`;
+        }
+      }
+    } else {
+      const isTerminus = payload.isTerminus !== false;
+      if (delayMin >= 2) {
+        const minWord = delayMin === 1 ? '1 minute' : `${delayMin} minutes`;
+        if (isCircular) {
+          spokenText = `${stationPhrase}. The ${spokenTime} circular service${spokenLoco} has arrived, ${minWord} late. We apologise for the delay.`;
+          displayText = `${stationPhrase}. The ${displayTime} circular service${displayLoco} has arrived, ${minWord} late. We apologise for the delay.`;
+        } else if (isTerminus) {
+          spokenText = `${stationPhrase}. The ${spokenTime} ${svcKind} from ${originName} has arrived, ${minWord} late. We apologise for the delay to your journey.`;
+          displayText = `${stationPhrase}. The ${displayTime} ${svcKind} from ${originName} has arrived, ${minWord} late. We apologise for the delay to your journey.`;
+        } else {
+          spokenText = `${stationPhrase}. The ${spokenTime} ${svcKind} to ${destPhrase} has arrived, ${minWord} late. Please mind the gap.`;
+          displayText = `${stationPhrase}. The ${displayTime} ${svcKind} to ${destPhrase} has arrived, ${minWord} late. Please mind the gap.`;
+        }
+      } else if (isCircular) {
+        spokenText = `${stationPhrase}. The ${spokenTime} circular service${spokenLoco} has arrived. Please mind the gap between the train and the platform.`;
+        displayText = `${stationPhrase}. The ${displayTime} circular service${displayLoco} has arrived. Please mind the gap between the train and the platform.`;
+      } else if (isTerminus) {
+        spokenText = `${stationPhrase}. The ${spokenTime} ${svcKind} from ${originName}${spokenLoco} has arrived. Please mind the gap when alighting.`;
+        displayText = `${stationPhrase}. The ${displayTime} ${svcKind} from ${originName}${displayLoco} has arrived. Please mind the gap when alighting.`;
+      } else {
+        spokenText = `${stationPhrase}. The ${spokenTime} ${svcKind} to ${destPhrase}${spokenLoco} has arrived. Please mind the gap.`;
+        displayText = `${stationPhrase}. The ${displayTime} ${svcKind} to ${destPhrase}${displayLoco} has arrived. Please mind the gap.`;
+      }
+    }
+
+    const rate = timeScale >= 4 ? 1.14 : (timeScale >= 2 ? 1.04 : 0.94);
+    const stationLabel = station ? station.short : String(payload.stationKey || 'STATION').toUpperCase();
+    const item = {
+      kind: payload.kind,
+      stationLabel,
+      spokenText,
+      displayText,
+      rate
+    };
+
+    if (this.paSpeaking) {
+      this.paQueue[0] = item;
+    } else {
+      this._playPAItem(item);
+    }
+  }
+
+  _playPAItem(item) {
+    if (!this.paEnabled || !item) return;
+    const token = ++this.paToken;
+    const shownAt = Date.now();
+    this.paSpeaking = true;
+
+    if (this.onPAStateChange) {
+      this.onPAStateChange({
+        active: true,
+        stationLabel: item.stationLabel,
+        text: item.displayText,
+        kind: item.kind
+      });
+    }
+
+    this.playPAChime(item.kind);
+
+    let finished = false;
+    const finish = () => {
+      if (finished || token !== this.paToken) return;
+      finished = true;
+      if (this.paChimeTimer) {
+        clearTimeout(this.paChimeTimer);
+        this.paChimeTimer = null;
+      }
+      if (this.paSafetyTimer) {
+        clearTimeout(this.paSafetyTimer);
+        this.paSafetyTimer = null;
+      }
+      if (this.paMinTimer) {
+        clearTimeout(this.paMinTimer);
+        this.paMinTimer = null;
+      }
+      this.paSpeaking = false;
+      if (this.paEnabled && this.paQueue.length) {
+        const nextItem = this.paQueue.shift();
+        this.paGapTimer = setTimeout(() => {
+          this.paGapTimer = null;
+          if (token === this.paToken && this.paEnabled) this._playPAItem(nextItem);
+        }, 380);
+      } else if (this.onPAStateChange) {
+        this.onPAStateChange({ active: false, stationLabel: '', text: '', kind: '' });
+      }
+    };
+
+    const finishWithMinDisplay = () => {
+      if (finished || token !== this.paToken) return;
+      const elapsed = Date.now() - shownAt;
+      const remain = 3800 - elapsed;
+      if (remain > 250 && this.paEnabled) {
+        if (this.paMinTimer) clearTimeout(this.paMinTimer);
+        this.paMinTimer = setTimeout(() => {
+          this.paMinTimer = null;
+          finish();
+        }, remain);
+      } else {
+        finish();
+      }
+    };
+
+    const hasSpeech = typeof window !== 'undefined' &&
+      window.speechSynthesis &&
+      typeof window.SpeechSynthesisUtterance === 'function';
+
+    if (!hasSpeech) {
+      this.paSafetyTimer = setTimeout(finish, 4200);
+      return;
+    }
+
+    const watchdogMs = Math.max(8500, item.spokenText.length * 95);
+    this.paSafetyTimer = setTimeout(() => {
+      try {
+        window.speechSynthesis.cancel();
+      } catch (_) {}
+      finish();
+    }, watchdogMs);
+
+    this.paChimeTimer = setTimeout(() => {
+      this.paChimeTimer = null;
+      if (token !== this.paToken || !this.paEnabled) {
+        finish();
+        return;
+      }
+      try {
+        const utt = new window.SpeechSynthesisUtterance(item.spokenText);
+        utt.lang = 'en-GB';
+        const voice = this.paVoice || this._pickPAVoice();
+        if (voice) utt.voice = voice;
+        utt.rate = item.rate || 0.94;
+        utt.pitch = 1.0;
+        utt.volume = 0.92;
+        utt.onend = () => {
+          if (Date.now() - shownAt < 1400) finishWithMinDisplay();
+          else finish();
+        };
+        utt.onerror = finishWithMinDisplay;
+        window.speechSynthesis.speak(utt);
+      } catch (_) {
+        finishWithMinDisplay();
+      }
+    }, 480);
   }
 }

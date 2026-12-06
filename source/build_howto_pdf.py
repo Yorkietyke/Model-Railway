@@ -234,7 +234,7 @@ BODY = """
 
   <h2 class="spaced">Timetable &amp; Signaller</h2>
   <ul>
-    <li>Open <b>Timetable</b> &rarr; <b>Start Day</b> to run 24 booked services. The signaller clears routes automatically.</li>
+    <li>Open <b>Timetable</b> &rarr; <b>Start Day</b> to run 24 booked services with <b>Station PA (A)</b> departure/arrival announcements.</li>
     <li>Press <b>Y</b> for Manual; approve requests with <b>G</b> (or <b>Shift+G</b> for all). <b>B</b> shows the live diagram.</li>
     <li>Use <b>Pause</b> and <b>0.5&times;&ndash;4&times; Speed</b> to watch moves; <b>Debrief</b> scores the day out of 100.</li>
     <li><b>Editor</b> imports/exports JSON timetables. Park unused stock clear of the running lines before starting.</li>
@@ -266,7 +266,7 @@ BODY = """
     <tr><td class="k">Y</td><td>Signaller Auto / Manual</td></tr>
     <tr><td class="k">G / Shift+G</td><td>Grant next / all routes</td></tr>
     <tr><td class="k">L</td><td>Cycle 5 weather / time modes</td></tr>
-    <tr><td class="k">M</td><td>Toggle Web Audio</td></tr>
+    <tr><td class="k">M / A</td><td>Web Audio / Station PA (Timetable)</td></tr>
     <tr><td class="k">?</td><td>Controls &amp; guide modal</td></tr>
   </table>
 

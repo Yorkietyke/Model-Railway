@@ -18,6 +18,12 @@ const router = new RouteManager(network, trainMgr);
 const timetable = new TimetableManager(network, trainMgr, router);
 renderer.routeManager = router;
 
+const PA_PREF_KEY = 'modrail_pa_enabled';
+try {
+  const savedPA = localStorage.getItem(PA_PREF_KEY);
+  audio.setPAEnabled(savedPA !== '0' && savedPA !== 'false');
+} catch (_) {}
+
 let selectedTrainIdx = 0;
 
 // UI Elements
@@ -244,6 +250,7 @@ document.getElementById('btn-turntable').addEventListener('click', () => {
 // auto-drivers would immediately take power again. End the day cleanly instead.
 function haltTimetableForOverride() {
   if (!timetable.active) return false;
+  audio.clearPA();
   timetable.stop();
   for (const t of trainMgr.trains) router.finishRoute(t);
   syncTimetableControls();
@@ -499,7 +506,11 @@ const ttPauseBtn = document.getElementById('btn-tt-pause');
 const ttSpeedBtn = document.getElementById('btn-tt-speed');
 const ttDebriefBtn = document.getElementById('btn-tt-debrief');
 const ttEditBtn = document.getElementById('btn-tt-edit');
+const ttPaBtn = document.getElementById('btn-tt-pa');
 const ttCloseBtn = document.getElementById('btn-close-tt');
+const paBanner = document.getElementById('pa-banner');
+const paStationEl = document.getElementById('pa-station');
+const paTextEl = document.getElementById('pa-text');
 const signallerModeBtn = document.getElementById('btn-signaller-mode');
 const signallerLabel = document.getElementById('signaller-label');
 const grantAllBtn = document.getElementById('btn-grant-all');
@@ -516,6 +527,39 @@ const ttFileInput = document.getElementById('tt-file-input');
 const ttLoadFileBtn = document.getElementById('btn-tt-load-file');
 const ttDefaultBtn = document.getElementById('btn-tt-default');
 const ttCloseEditorBtn = document.getElementById('btn-close-tt-editor');
+
+audio.onPAStateChange = (state) => {
+  if (!paBanner) return;
+  if (!state || !state.active) {
+    paBanner.classList.add('hidden');
+    paBanner.classList.remove('departure', 'arrival');
+    return;
+  }
+  if (paStationEl) paStationEl.textContent = state.stationLabel || 'STATION';
+  if (paTextEl) paTextEl.textContent = state.text || '';
+  paBanner.classList.remove('hidden', 'departure', 'arrival');
+  if (state.kind === 'departure' || state.kind === 'arrival') {
+    paBanner.classList.add(state.kind);
+  }
+};
+
+function syncPAButton() {
+  if (!ttPaBtn) return;
+  const on = !!audio.paEnabled;
+  ttPaBtn.textContent = on ? 'Station PA: On' : 'Station PA: Off';
+  ttPaBtn.classList.toggle('active', on);
+  ttPaBtn.setAttribute('aria-pressed', String(on));
+}
+
+function toggleStationPA() {
+  const on = audio.setPAEnabled(!audio.paEnabled);
+  if (on) audio.unlockPA();
+  try {
+    localStorage.setItem(PA_PREF_KEY, on ? '1' : '0');
+  } catch (_) {}
+  syncPAButton();
+  showToast(on ? 'Timetable Station PA: ON' : 'Timetable Station PA: OFF');
+}
 
 function formatClock(minutes) {
   const m = ((minutes % 1440) + 1440) % 1440;
@@ -554,6 +598,7 @@ function syncTimetableControls() {
     timetableBtn.classList.toggle('active', active);
     timetableBtn.textContent = active ? 'Timetable: On' : 'Timetable';
   }
+  syncPAButton();
 }
 
 function refreshTimetablePanel() {
@@ -662,6 +707,8 @@ function refreshSignallerPanel() {
 }
 
 function startTimetableDay() {
+  audio.clearPA();
+  if (audio.paEnabled) audio.unlockPA();
   timetable.start();
   router.setMode(router.mode === 'manual' ? 'manual' : 'auto');
   simMinutes = timetable.clockMinutes;
@@ -683,6 +730,7 @@ function startTimetableDay() {
 }
 
 function stopTimetableDay() {
+  audio.clearPA();
   timetable.stop();
   for (const train of trainMgr.trains) router.finishRoute(train);
   syncTimetableControls();
@@ -725,9 +773,11 @@ if (ttCloseBtn && timetablePanel) {
 }
 if (ttStartBtn) ttStartBtn.addEventListener('click', startTimetableDay);
 if (ttStopBtn) ttStopBtn.addEventListener('click', stopTimetableDay);
+if (ttPaBtn) ttPaBtn.addEventListener('click', toggleStationPA);
 if (ttPauseBtn) {
   ttPauseBtn.addEventListener('click', () => {
     timetable.setPaused(!timetable.paused);
+    if (timetable.paused) audio.clearPA();
     syncTimetableControls();
     showToast(timetable.paused ? 'Timetable paused' : 'Timetable resumed');
   });
@@ -884,6 +934,11 @@ timetable.onEvent = (msg) => {
   showToast(msg);
   refreshTimetablePanel();
 };
+timetable.onAnnouncement = (payload) => {
+  if (timetable.active && !timetable.paused && audio.paEnabled) {
+    audio.announceStation(payload, TIMETABLE_STATIONS, timetable.timeScale);
+  }
+};
 syncTimetableControls();
 
 
@@ -1012,6 +1067,7 @@ function serializeState() {
     selectedTrainIdx,
     isDusk: renderer.isDusk,
     signallerMode: router.mode,
+    paEnabled: audio.paEnabled,
     timetable: timetable.serialize(),
     turntableIndex: network.turntable.index,
     turnouts: Array.from(network.turnouts.entries()).map(([id, t]) => [id, t.state, !!t.releaseWhenClear]),
@@ -1112,6 +1168,13 @@ function applySavedState(data) {
   }
 
   if (data.version >= 2) {
+    audio.clearPA();
+    if (typeof data.paEnabled === 'boolean') {
+      audio.setPAEnabled(data.paEnabled);
+      try {
+        localStorage.setItem(PA_PREF_KEY, data.paEnabled ? '1' : '0');
+      } catch (_) {}
+    }
     router.setMode(data.signallerMode === 'manual' ? 'manual' : 'auto');
     if (data.timetable && data.timetable.active) {
       timetable.restore(data.timetable);
@@ -1405,6 +1468,8 @@ window.addEventListener('keydown', (e) => {
     }
   } else if (e.key === 'd' || e.key === 'D') {
     toggleTimetableOverlay();
+  } else if (e.key === 'a' || e.key === 'A') {
+    toggleStationPA();
   } else if (e.key === 'w' || e.key === 'W') {
     const t = getSelectedTrain();
     if (!t.derailed) {
@@ -2206,6 +2271,9 @@ function loop(now) {
 }
 
 requestAnimationFrame(loop);
+
+// Stop any queued SpeechSynthesis announcements on navigation/reload
+window.addEventListener('beforeunload', () => audio.clearPA());
 
 // Register PWA Service Worker when hosted over HTTPS / localhost (GitHub Pages)
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {

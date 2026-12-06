@@ -232,7 +232,7 @@ BODY = """
     <li><b>Signal Box diagram (B):</b> click any turnout or signal, use one-click route presets, interlocking and spring-point trailing protection.</li>
     <li><b>Route-aware signals S1&ndash;S12:</b> AUTO / RED / GREEN modes, block and diverging-route detection, optional ATP braking.</li>
     <li><b>Signaller AI:</b> atomic whole-route reservation, platform claims, release-behind, priority and aging, alternative paths, Auto/Manual working.</li>
-    <li><b>Timetable Service Mode:</b> 24 booked Saturday services across all five circuits &mdash; opening with a P1 &harr; South Central express swap &mdash; live status, slowed clock, Pause and 0.5&times;&ndash;4&times; speed, Restart/Stop.</li>
+    <li><b>Timetable Service Mode:</b> 24 booked Saturday services (P1 &harr; South Central swap), live status, Pause, 0.5&times;&ndash;4&times; speed, Restart/Stop, and toggleable <b>Station PA (A)</b>.</li>
     <li><b>Debrief</b> with a 0&ndash;100 operating score, completions, cancellations, punctuality and average/worst delay; JSON <b>Editor</b> for import/export.</li>
     <li><b>Station departure board, missions, Inglenook shunting orders,</b> cinema mode, PiP cab, spotter tripod and live cab HUD.</li>
   </ul>
@@ -318,7 +318,7 @@ BODY = """
 <tr>
   <td class="k">F</td><td class="a">Full-screen cinema mode</td>
   <td class="gap"></td>
-  <td class="k">M</td><td class="a">Toggle Web Audio</td>
+  <td class="k">M / A</td><td class="a">Web Audio / Station PA (Timetable)</td>
 </tr>
 <tr>
   <td class="k">H</td><td class="a">Hide / show menus</td>

@@ -111,6 +111,9 @@
           <button id="btn-tt-debrief" class="route-btn" disabled>Debrief</button>
           <button id="btn-tt-edit" class="route-btn">Editor</button>
         </div>
+        <div class="tt-pa-bar">
+          <button id="btn-tt-pa" class="route-btn tt-pa-btn active" aria-pressed="true" title="Toggle railway station PA announcements for Timetable departures &amp; arrivals (A)">Station PA: On</button>
+        </div>
         <div id="tt-rows" class="tt-rows"></div>
       </aside>
 
@@ -242,6 +245,13 @@
 
       <!-- Toast Notification -->
       <div id="toast-msg" class="hidden"></div>
+
+      <!-- Station PA Announcement Banner -->
+      <div id="pa-banner" class="hidden" role="status" aria-live="polite">
+        <span class="pa-badge">PA</span>
+        <span id="pa-station" class="pa-station">OAKWORTH P1</span>
+        <span id="pa-text" class="pa-text"></span>
+      </div>
 
       <!-- Minimal Floating Cinema Mode HUD (Toggle with C) -->
       <div id="cinema-hud" aria-label="Cinema Driving HUD">
@@ -469,6 +479,7 @@
             <h3>Timetable &amp; Signaller</h3>
             <ul>
               <li>Open the <strong>Timetable</strong> panel and press <strong>Start Day</strong> to run booked services with the signaller clearing routes automatically.</li>
+              <li>Toggle <strong>Station PA</strong> inside the Timetable panel (or press <kbd>A</kbd>) for authentic British Rail departure &amp; arrival chimes, voice announcements, and live PA captions.</li>
               <li>Use <strong>Pause</strong> and <strong>Speed</strong> to watch the day at 0.5×–4×; open <strong>Debrief</strong> for punctuality and cancellations.</li>
               <li><strong>Editor</strong> imports/exports a JSON timetable so you can path trains across circuits yourself.</li>
               <li>Press <kbd>Y</kbd> to switch the signaller between <strong>AUTO</strong> and <strong>MANUAL</strong>. In manual mode grant each route in the Signal Box panel, or press <kbd>G</kbd> (hold <kbd>Shift</kbd> for all).</li>

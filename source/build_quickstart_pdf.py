@@ -319,7 +319,7 @@ BODY = """
     <li><b>Signal Box Diagram (B):</b> Click any turnout (green = straight, amber = diverging) or signal; one-click route presets, custom saved routes, interlocking and spring-point trailing protection.</li>
     <li><b>Route-Aware Signals (S1&ndash;S12):</b> Click to cycle <b>AUTO &rarr; RED &rarr; GREEN</b>; block &amp; diverging-route detection, optional <b>ATP</b> automatic braking at red and <b>Interlock</b> point locking under trains.</li>
     <li><b>Signaller AI:</b> Atomic whole-route reservation, platform claims, release-behind, priority &amp; aging, alternative paths, and instant <b>Auto / Manual (Y)</b> working with <b>Grant (G / Shift+G)</b>.</li>
-    <li><b>Timetable Service Mode:</b> 24 booked Saturday services across all five circuits (opening with a P1 &harr; South Central express swap), live status, Pause, 0.5&times;&ndash;4&times; clock speed, Restart/Stop, and <b>D</b> full-screen overlay.</li>
+    <li><b>Timetable Service Mode:</b> 24 booked Saturday services (P1 &harr; South Central swap), live status, Pause, 0.5&times;&ndash;4&times; speed, Restart/Stop, <b>D</b> full-screen overlay, and toggleable <b>Station PA (A)</b>.</li>
     <li><b>Debrief &amp; Timetable Editor:</b> 0&ndash;100 operating score (completions, cancellations, punctuality, average/worst delay) plus built-in JSON <b>Editor</b> for custom timetables.</li>
     <li><b>Challenges &amp; Views:</b> Station departure board, guided Missions, Inglenook shunting orders, 9 camera presets (including Cab &amp; Tour), PiP cab (P), Spotter tripod (V), Cinema mode (F) and Cinema HUD (C).</li>
   </ul>
@@ -397,7 +397,7 @@ BODY = """
 <tr>
   <td class="k">F / Esc</td><td class="a">Enter / exit full-screen Cinema Mode</td>
   <td class="gap"></td>
-  <td class="k">M</td><td class="a">Toggle spatial Web Audio</td>
+  <td class="k">M / A</td><td class="a">Web Audio / Station PA announcements (Timetable)</td>
 </tr>
 <tr>
   <td class="k">H</td><td class="a">Hide / show menus</td>

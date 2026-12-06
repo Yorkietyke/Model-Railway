@@ -105,6 +105,7 @@ export class TimetableManager {
     this.serviceById = new Map();
     this.stats = this._emptyStats();
     this.onEvent = null;
+    this.onAnnouncement = null;
     this._lastTick = 0;
     this._completedNotified = false;
   }
@@ -430,6 +431,18 @@ export class TimetableManager {
     train.stopReached = false;
     this._requestNextLeg(service);
 
+    if (this.onAnnouncement) {
+      this.onAnnouncement({
+        kind: 'departure',
+        service,
+        stationKey: service.from,
+        originKey: service.from,
+        destinationKey: service.to,
+        bookedTime: call && call.depart != null ? call.depart : service.depart,
+        delay: cleanDelay(service.delay || 0),
+        isIntermediate: false
+      });
+    }
     if (this.onEvent) this.onEvent(`${service.headcode} departed ${origin.short} for ${TIMETABLE_STATIONS[service.to].short}`);
   }
 
@@ -530,6 +543,20 @@ export class TimetableManager {
           train.dir = 1;
           train.throttle = service.type === 'express' ? 78 : 68;
           this._requestNextLeg(service);
+          const curCall = service.calls[service.currentCall];
+          if (curCall && this.onAnnouncement) {
+            const bookedDep = curCall.depart != null ? curCall.depart : this.clockMinutes;
+            this.onAnnouncement({
+              kind: 'departure',
+              service,
+              stationKey: curCall.station,
+              originKey: service.from,
+              destinationKey: service.to,
+              bookedTime: bookedDep,
+              delay: cleanDelay(Math.max(0, this.clockMinutes - bookedDep)),
+              isIntermediate: true
+            });
+          }
         }
       }
     }
@@ -565,7 +592,22 @@ export class TimetableManager {
       this.onEvent(`${service.headcode} arrived ${station ? station.short : call.station}${late}`);
     }
 
-    if (service.currentCall >= service.calls.length - 1) {
+    const isTerminus = service.currentCall >= service.calls.length - 1;
+    if (this.onAnnouncement) {
+      this.onAnnouncement({
+        kind: 'arrival',
+        service,
+        stationKey: call.station,
+        originKey: service.from,
+        destinationKey: service.to,
+        bookedTime: service.depart,
+        bookedArrive: call.arrive,
+        delay,
+        isTerminus
+      });
+    }
+
+    if (isTerminus) {
       this._completeService(service);
       return;
     }
