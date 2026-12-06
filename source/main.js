@@ -891,6 +891,12 @@ if (ttLoadFileBtn && ttFileInput) {
   ttFileInput.addEventListener('change', (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      if (ttEditorStatus) ttEditorStatus.textContent = 'File too large (max 2 MB)';
+      showToast('File too large (max 2 MB)');
+      ttFileInput.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       if (ttEditorText) ttEditorText.value = String(reader.result);
@@ -1046,6 +1052,11 @@ if (importBtn && importFileInput) {
   importFileInput.addEventListener('change', (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      showToast('Save file too large (max 2 MB)');
+      importFileInput.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       try {
@@ -1617,7 +1628,17 @@ const saveRouteBtn = document.getElementById('btn-save-route');
 let customRoutes = [];
 try {
   const raw = localStorage.getItem(CUSTOM_ROUTES_KEY);
-  if (raw) customRoutes = JSON.parse(raw);
+  if (raw) {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      customRoutes = parsed.slice(0, 3)
+        .filter(cr => cr && typeof cr === 'object' && typeof cr.name === 'string' && Array.isArray(cr.turnouts))
+        .map(cr => ({
+          name: cr.name.slice(0, 32),
+          turnouts: cr.turnouts.filter(pair => Array.isArray(pair) && pair.length === 2 && typeof pair[0] === 'string' && (pair[1] === 'normal' || pair[1] === 'diverging'))
+        }));
+    }
+  }
 } catch (_) {}
 
 function persistCustomRoutes() {

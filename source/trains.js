@@ -119,16 +119,17 @@ export function createVehicle(kind, label) {
     loco_hst:      { length: 38, wheelbase: 25, color: '#1b4985', trim: '#f2c929', roof: '#2d3238' },
     coach_hst:     { length: 36, wheelbase: 24, color: '#1b4985', trim: '#f2f0e6', roof: '#5a6066' }
   };
-  const s = specs[kind];
+  const safeKind = (typeof kind === 'string' && Object.hasOwn(specs, kind)) ? kind : 'wagon_plank';
+  const s = specs[safeKind];
   return {
-    kind,
-    label,
+    kind: safeKind,
+    label: String(label ?? 'Vehicle').slice(0, 48),
     length: s.length,
     wheelbase: s.wheelbase,
     color: s.color,
     trim: s.trim,
     roof: s.roof,
-    coalLoad: kind === 'wagon_coal' ? 0.8 : 0,
+    coalLoad: safeKind === 'wagon_coal' ? 0.8 : 0,
     segId: null,
     dist: 0,
     segDir: 1,

@@ -841,11 +841,101 @@ export class TimetableManager {
 
   restore(data) {
     if (!data || !Array.isArray(data.services) || !data.active) return false;
-    this.services = data.services.map(s => ({
-      ...s,
-      train: null,
-      calls: (s.calls || []).map(c => ({ ...c }))
-    }));
+    const validTypes = new Set(['express', 'passenger', 'freight']);
+    const validStates = new Set(['scheduled', 'boarding', 'positioning', 'enroute', 'dwelling', 'completed', 'cancelled']);
+    const seenIds = new Set();
+    const services = [];
+
+    for (const s of data.services.slice(0, 200)) {
+      if (
+        !s || typeof s !== 'object' ||
+        typeof s.from !== 'string' || !Object.hasOwn(TIMETABLE_STATIONS, s.from) ||
+        typeof s.to !== 'string' || !Object.hasOwn(TIMETABLE_STATIONS, s.to)
+      ) continue;
+
+      const fromSt = TIMETABLE_STATIONS[s.from];
+      const toSt = TIMETABLE_STATIONS[s.to];
+      let id = String(s.id || `2A${String(services.length + 1).padStart(2, '0')}`).slice(0, 24);
+      if (!id || seenIds.has(id)) {
+        id = `2A${String(services.length + 1).padStart(2, '0')}_${services.length}`;
+      }
+      if (seenIds.has(id)) continue;
+      seenIds.add(id);
+
+      const depart = Number(s.depart);
+      const arrive = Number(s.arrive);
+      if (!isFinite(depart) || !isFinite(arrive)) continue;
+
+      const rawCalls = Array.isArray(s.calls) ? s.calls.slice(0, 20) : [];
+      const calls = [];
+      for (const c of rawCalls) {
+        if (!c || typeof c !== 'object' || typeof c.station !== 'string' || !Object.hasOwn(TIMETABLE_STATIONS, c.station)) continue;
+        const cArr = Number(c.arrive);
+        const cDep = c.depart == null ? null : Number(c.depart);
+        const cActArr = c.actualArrive == null ? null : Number(c.actualArrive);
+        const cActDep = c.actualDepart == null ? null : Number(c.actualDepart);
+        calls.push({
+          station: c.station,
+          arrive: isFinite(cArr) ? cArr : depart,
+          depart: (cDep != null && isFinite(cDep)) ? cDep : null,
+          actualArrive: (cActArr != null && isFinite(cActArr)) ? cActArr : null,
+          actualDepart: (cActDep != null && isFinite(cActDep)) ? cActDep : null
+        });
+      }
+      if (!calls.length) {
+        calls.push(
+          { station: s.from, arrive: depart, depart, actualArrive: null, actualDepart: null },
+          { station: s.to, arrive, depart: null, actualArrive: null, actualDepart: null }
+        );
+      }
+
+      const maxCallIdx = calls.length - 1;
+      const curCall = Number.isInteger(s.currentCall) ? Math.max(0, Math.min(maxCallIdx, s.currentCall)) : 0;
+      const tgtCall = Number.isInteger(s.targetCall) ? Math.max(0, Math.min(maxCallIdx, s.targetCall)) : Math.min(1, maxCallIdx);
+      const svcType = validTypes.has(s.type) ? s.type : 'passenger';
+      const svcState = validStates.has(s.state) ? s.state : 'scheduled';
+      const rawPri = Number(s.priority);
+      const priority = isFinite(rawPri) ? Math.max(1, Math.min(5, Math.round(rawPri))) : (svcType === 'express' ? 4 : 3);
+      const delay = isFinite(Number(s.delay)) ? Math.max(0, Number(s.delay)) : 0;
+      const actualArrive = (s.actualArrive != null && isFinite(Number(s.actualArrive))) ? Number(s.actualArrive) : null;
+      const actualDepart = (s.actualDepart != null && isFinite(Number(s.actualDepart))) ? Number(s.actualDepart) : null;
+      const dwellUntil = isFinite(Number(s.dwellUntil)) ? Number(s.dwellUntil) : 0;
+      const legStart = isFinite(Number(s.legStart)) ? Number(s.legStart) : 0;
+      const diagramIndex = Number.isInteger(s.diagramIndex) && s.diagramIndex >= 0 ? s.diagramIndex : 0;
+      const targetSeg = (typeof s.targetSeg === 'string' && this.network.segments.has(s.targetSeg)) ? s.targetSeg : toSt.seg;
+
+      services.push({
+        id,
+        headcode: String(s.headcode || id).slice(0, 24),
+        stock: String(s.stock || 'scotsman').slice(0, 32),
+        type: svcType,
+        priority,
+        from: s.from,
+        to: s.to,
+        calls,
+        depart,
+        arrive,
+        state: svcState,
+        currentCall: curCall,
+        targetCall: tgtCall,
+        targetSeg,
+        originSeg: fromSt.seg,
+        delay,
+        actualArrive,
+        actualDepart,
+        dwellUntil,
+        legStart,
+        train: null,
+        diagramIndex,
+        held: !!s.held,
+        leftOrigin: !!s.leftOrigin,
+        cancelReason: String(s.cancelReason || '').slice(0, 120)
+      });
+    }
+
+    if (!services.length) return false;
+
+    this.services = services;
     this.serviceById = new Map(this.services.map(s => [s.id, s]));
     this.diagrams = new Map();
     for (const s of this.services) {
@@ -855,13 +945,31 @@ export class TimetableManager {
     for (const ids of this.diagrams.values()) {
       ids.sort((a, b) => (this.serviceById.get(a).depart || 0) - (this.serviceById.get(b).depart || 0));
     }
-    this.startClock = Number(data.startClock);
-    if (!isFinite(this.startClock)) this.startClock = DEFAULT_START;
-    this.clockMinutes = Number(data.clockMinutes) || this.startClock;
-    this.timeScale = Number(data.timeScale) || 1;
-    this.name = data.name || this.name;
+
+    const sc = Number(data.startClock);
+    this.startClock = (isFinite(sc) && sc >= 0 && sc < 14400) ? sc : DEFAULT_START;
+    const cm = Number(data.clockMinutes);
+    this.clockMinutes = isFinite(cm) ? cm : this.startClock;
+
+    const allowedScales = [0.5, 1, 2, 4];
+    const ts = Number(data.timeScale);
+    this.timeScale = allowedScales.includes(ts) ? ts : 1;
+
+    this.name = String(data.name || this.name).slice(0, 80);
     this.paused = !!data.paused;
-    this.stats = { ...this._emptyStats(), ...(data.stats || {}) };
+
+    const baseStats = this._emptyStats();
+    const rawStats = (data.stats && typeof data.stats === 'object') ? data.stats : {};
+    for (const key of ['services', 'completed', 'cancelled', 'onTime', 'totalDelay', 'maxDelay']) {
+      const n = Number(rawStats[key]);
+      if (isFinite(n) && n >= 0) baseStats[key] = n;
+    }
+    for (const key of ['startedAt', 'endedAt']) {
+      if (rawStats[key] != null && isFinite(Number(rawStats[key]))) {
+        baseStats[key] = Number(rawStats[key]);
+      }
+    }
+    this.stats = baseStats;
     this.active = true;
     this._completedNotified = false;
 
@@ -930,20 +1038,27 @@ export class TimetableManager {
     }
     const services = [];
     const diagrams = new Map();
+    const seenIds = new Set();
     let n = 0;
     for (const raw of data.services.slice(0, 200)) {
       if (
         !raw ||
-        !Object.hasOwn(TIMETABLE_STATIONS, raw.from) ||
-        !Object.hasOwn(TIMETABLE_STATIONS, raw.to)
+        typeof raw !== 'object' ||
+        typeof raw.from !== 'string' || !Object.hasOwn(TIMETABLE_STATIONS, raw.from) ||
+        typeof raw.to !== 'string' || !Object.hasOwn(TIMETABLE_STATIONS, raw.to)
       ) continue;
       const from = TIMETABLE_STATIONS[raw.from];
       const to = TIMETABLE_STATIONS[raw.to];
-      const stock = raw.stock || 'scotsman';
+      const stock = String(raw.stock || 'scotsman').slice(0, 32);
       const depart = Number(raw.depart);
       const arrive = Number(raw.arrive);
       if (!isFinite(depart) || !isFinite(arrive) || arrive <= depart) continue;
-      const id = raw.id || `2A${String(++n).padStart(2, '0')}`;
+      let id = String(raw.id || `2A${String(++n).padStart(2, '0')}`).slice(0, 24);
+      if (!id || seenIds.has(id)) {
+        id = `2A${String(++n).padStart(2, '0')}_${services.length}`;
+      }
+      if (seenIds.has(id)) continue;
+      seenIds.add(id);
       const type = raw.type === 'express' ? 'express' : (raw.type === 'freight' ? 'freight' : 'passenger');
       services.push({
         id,
@@ -995,7 +1110,7 @@ export class TimetableManager {
       });
     }
 
-    this.name = data.name || 'Imported Timetable';
+    this.name = String(data.name || 'Imported Timetable').slice(0, 80);
     this.services = services;
     this.diagrams = diagrams;
     this.serviceById = new Map(services.map(s => [s.id, s]));

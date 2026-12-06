@@ -800,9 +800,13 @@ export class RailwayAudio {
       hst125: { spoken: 'InterCity 125', display: 'InterCity 125', verb: 'worked by' },
       shunter: { spoken: 'Class 08', display: 'Class 08', verb: 'hauled by' }
     };
-    const hit = service && map[service.stock];
+    const hit = (service && typeof service.stock === 'string' && Object.hasOwn(map, service.stock))
+      ? map[service.stock]
+      : null;
     if (hit) return hit;
-    const fallback = (service && service.train && service.train.name) ? service.train.name : '';
+    const fallback = (service && service.train && service.train.name)
+      ? String(service.train.name).slice(0, 48)
+      : '';
     return { spoken: fallback, display: fallback, verb: 'hauled by' };
   }
 
