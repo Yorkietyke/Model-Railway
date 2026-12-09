@@ -393,6 +393,17 @@ export class TrainManager {
     this.placeConsist(train, train.initialPlacement.segId, train.initialPlacement.dist, train.initialPlacement.segDir);
   }
 
+  _nextLooseId() {
+    this._looseSeq = (this._looseSeq || 0) + 1;
+    const cryptoObj = globalThis.crypto;
+    if (cryptoObj && typeof cryptoObj.getRandomValues === 'function') {
+      const buf = new Uint32Array(1);
+      cryptoObj.getRandomValues(buf);
+      return `loose_${Date.now()}_${buf[0].toString(36)}_${this._looseSeq}`;
+    }
+    return `loose_${Date.now()}_${this._looseSeq}`;
+  }
+
   uncoupleRear(train) {
     // Keep at least the locomotive (and tender for steam locos if only 2 left)
     const minKeep = train.type === 'steam' ? 2 : 1;
@@ -402,7 +413,7 @@ export class TrainManager {
     const lastIsLoco = last.kind.startsWith('loco_') || last.kind.startsWith('tender_');
     const detached = lastIsLoco ? train.vehicles.shift() : train.vehicles.pop();
     this.looseConsists.push({
-      id: 'loose_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      id: this._nextLooseId(),
       vehicles: [detached]
     });
     this.audio.playCouple();
@@ -524,7 +535,7 @@ export class TrainManager {
     const v = createVehicle(kind, label || kind);
     if (v.kind === 'wagon_coal') v.coalLoad = 0.15;
     const lc = {
-      id: 'loose_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      id: this._nextLooseId(),
       vehicles: [v]
     };
     this.placeConsist(lc, slot.segId, slot.dist, slot.segDir);
@@ -540,7 +551,7 @@ export class TrainManager {
     if (train.vehicles.length > keepCount) {
       const detached = train.vehicles.splice(keepCount);
       this.looseConsists.push({
-        id: 'loose_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        id: this._nextLooseId(),
         vehicles: detached
       });
       if (this.onEvent) this.onEvent(`Uncoupled ${detached.length} coach(es) before spotting ${train.name} on turntable`);
