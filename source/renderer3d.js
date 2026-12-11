@@ -618,34 +618,72 @@ export class RailwayRenderer3D {
 
   _buildChair(x, z, rotY, fabricHex) {
     const g = new THREE.Group();
-    const legMat = new THREE.MeshStandardMaterial({ color: 0x5c3c20, roughness: 0.65 });
-    const fabMat = new THREE.MeshStandardMaterial({ color: fabricHex, roughness: 0.85, envMapIntensity: 0.35 });
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x4f331b, roughness: 0.6 });
+    const brassFootMat = new THREE.MeshStandardMaterial({ color: 0xc9a33a, metalness: 0.75, roughness: 0.3 });
+    const fabMat = new THREE.MeshStandardMaterial({ color: fabricHex, roughness: 0.88, envMapIntensity: 0.3 });
+    const cushionMat = new THREE.MeshStandardMaterial({ color: fabricHex, roughness: 0.92, envMapIntensity: 0.25 });
 
-    // 4 Tapered Wooden Legs
-    for (const [lx, lz] of [[-4.8, -4.5], [4.8, -4.5], [-4.8, 4.5], [4.8, 4.5]]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.28, 4.2, 8), legMat);
-      leg.position.set(lx, 2.1, lz);
+    // 4 Tapered Mid-Century Oak Legs (~13 cm / 4.5 units tall) with brass ferrules
+    for (const [lx, lz] of [[-12.2, -11.8], [12.2, -11.8], [-12.2, 11.8], [12.2, 11.8]]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.58, 4.5, 10), legMat);
+      leg.position.set(lx, 2.25, lz);
+      leg.castShadow = true;
       g.add(leg);
+      const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.56, 0.8, 10), brassFootMat);
+      ferrule.position.set(lx, 0.4, lz);
+      g.add(ferrule);
     }
-    // Seat Cushion
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(11, 2.8, 10.5), fabMat);
-    seat.position.set(0, 5.2, 0);
+
+    // Upholstered Base Deck (Y = 4.5 to 10.2)
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(30, 5.7, 29), fabMat);
+    deck.position.set(0, 7.35, 0);
+    deck.castShadow = true;
+    deck.receiveShadow = true;
+    g.add(deck);
+
+    // Plush Seat Cushion (top at Y = 15.6 -> ~44 cm seat height)
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(22.5, 5.4, 24.5), cushionMat);
+    seat.position.set(0, 12.9, 1.4);
     seat.castShadow = true;
     seat.receiveShadow = true;
     g.add(seat);
-    // Backrest
-    const back = new THREE.Mesh(new THREE.BoxGeometry(11, 8.5, 2.6), fabMat);
-    back.position.set(0, 9.5, -4.2);
-    back.rotation.x = -0.12;
-    back.castShadow = true;
-    g.add(back);
-    // Armrests
-    for (const ax of [-5.2, 5.2]) {
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(1.8, 4.5, 10.2), fabMat);
-      arm.position.set(ax, 7.2, -0.2);
+
+    // Structured Backrest Frame + Angled Back Cushion (top at Y = 31 -> ~89 cm)
+    const backFrame = new THREE.Mesh(new THREE.BoxGeometry(30, 20.5, 5.2), fabMat);
+    backFrame.position.set(0, 20.2, -11.9);
+    backFrame.castShadow = true;
+    backFrame.receiveShadow = true;
+    g.add(backFrame);
+
+    const backCushion = new THREE.Mesh(new THREE.BoxGeometry(22, 16.5, 5.2), cushionMat);
+    backCushion.position.set(0, 21.8, -7.8);
+    backCushion.rotation.x = -0.14;
+    backCushion.castShadow = true;
+    g.add(backCushion);
+
+    // Padded Armrests (~62 cm / 21.8 units high)
+    for (const ax of [-13.1, 13.1]) {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(3.8, 11.6, 28.5), fabMat);
+      arm.position.set(ax, 16.0, 0);
       arm.castShadow = true;
+      arm.receiveShadow = true;
       g.add(arm);
+      const armCap = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 28.5, 10), fabMat);
+      armCap.rotation.x = Math.PI / 2;
+      armCap.position.set(ax, 21.8, 0);
+      armCap.castShadow = true;
+      g.add(armCap);
     }
+
+    // Small Accent Lumbar Pillow
+    const pillowMat = new THREE.MeshStandardMaterial({ color: 0xe6dcc8, roughness: 0.9 });
+    const pillow = new THREE.Mesh(new THREE.BoxGeometry(12, 7.5, 3.2), pillowMat);
+    pillow.position.set(0, 19.2, -4.4);
+    pillow.rotation.x = -0.22;
+    pillow.rotation.z = 0.05;
+    pillow.castShadow = true;
+    g.add(pillow);
+
     g.position.set(x, -28, z);
     g.rotation.y = rotY;
     this.scene.add(g);
@@ -715,38 +753,68 @@ export class RailwayRenderer3D {
       this.scene.add(cornice);
     }
 
-    // 4. Large Picture Window & Deep Velvet Curtains with Brass Pole (North Wall)
+    // 4. Large Picture Window, Sill, Radiator & Pleated Velvet Curtains (North Wall)
     this.windowGlassMat = new THREE.MeshBasicMaterial({ color: 0xaed4f2 });
-    const winGlass = new THREE.Mesh(new THREE.PlaneGeometry(46, 28), this.windowGlassMat);
-    winGlass.position.set(0, 14, -94.4);
+    const winGlass = new THREE.Mesh(new THREE.PlaneGeometry(50, 44), this.windowGlassMat);
+    winGlass.position.set(0, 21, -94.4);
     this.scene.add(winGlass);
 
-    // Window Frame & Mullions
-    const frameMat = new THREE.MeshStandardMaterial({ color: 0xebe4d4, roughness: 0.55 });
+    // Window Frame, Transom, Mullions & Projecting Sill Ledge
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0xebe4d4, roughness: 0.52 });
     for (const [fx, fy, fw, fh] of [
-      [0, 28.4, 48, 1.2], [0, -0.4, 48, 1.4], [-23.4, 14, 1.2, 28.8], [23.4, 14, 1.2, 28.8], [0, 14, 0.8, 28]
+      [0, 43.6, 52.4, 1.4], [0, -1.4, 52.4, 1.5], [-25.5, 21, 1.4, 46.4], [25.5, 21, 1.4, 46.4],
+      [0, 21, 0.9, 44], [0, 31, 50, 0.85]
     ]) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, 0.9), frameMat);
-      bar.position.set(fx, fy, -94.2);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, 1.0), frameMat);
+      bar.position.set(fx, fy, -94.1);
       this.scene.add(bar);
     }
+    const winSill = new THREE.Mesh(new THREE.BoxGeometry(56, 1.2, 3.6), frameMat);
+    winSill.position.set(0, -1.9, -93.0);
+    winSill.castShadow = true;
+    this.scene.add(winSill);
+
+    // Classic White Column Radiator under the Window
+    const radMat = new THREE.MeshStandardMaterial({ color: 0xe9e6de, roughness: 0.38, metalness: 0.15 });
+    const radGroup = new THREE.Group();
+    for (let i = -8; i <= 8; i++) {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(1.5, 16.5, 2.8), radMat);
+      col.position.set(i * 2.15, 8.25, 0);
+      col.castShadow = true;
+      radGroup.add(col);
+    }
+    const radTopPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 37, 8), radMat);
+    radTopPipe.rotation.z = Math.PI / 2;
+    radTopPipe.position.set(0, 15.6, 0);
+    radGroup.add(radTopPipe);
+    const radBotPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 37, 8), radMat);
+    radBotPipe.rotation.z = Math.PI / 2;
+    radBotPipe.position.set(0, 1.0, 0);
+    radGroup.add(radBotPipe);
+    radGroup.position.set(0, -24.5, -92.5);
+    this.scene.add(radGroup);
+
     const brassRailMat = new THREE.MeshStandardMaterial({ color: 0xd9b040, metalness: 0.88, roughness: 0.22 });
-    const curtainPole = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 66, 12), brassRailMat);
+    const curtainPole = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 74, 12), brassRailMat);
     curtainPole.rotation.z = Math.PI / 2;
-    curtainPole.position.set(0, 31.2, -92.8);
+    curtainPole.position.set(0, 46.2, -92.4);
     this.scene.add(curtainPole);
-    for (const fx of [-33.5, 33.5]) {
-      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 10), brassRailMat);
-      finial.position.set(fx, 31.2, -92.8);
+    for (const fx of [-37.6, 37.6]) {
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(1.15, 10, 10), brassRailMat);
+      finial.position.set(fx, 46.2, -92.4);
       this.scene.add(finial);
     }
 
+    // Floor-Length Pleated Velvet Curtains (from pole Y=46.2 down to floor Y=-28)
     const curtainMat = new THREE.MeshStandardMaterial({ color: 0x6e1f24, roughness: 0.88, envMapIntensity: 0.25 });
-    for (const cx of [-28, 28]) {
-      const curt = new THREE.Mesh(new THREE.BoxGeometry(8.5, 59, 1.8), curtainMat);
-      curt.position.set(cx, 1.5, -93.4);
-      curt.castShadow = true;
-      this.scene.add(curt);
+    for (const side of [-1, 1]) {
+      const cx = side * 30.5;
+      for (let p = -2; p <= 2; p++) {
+        const pleat = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.55, 74, 10), curtainMat);
+        pleat.position.set(cx + p * 1.9, 9.0, -92.6 + (p % 2 === 0 ? 0.35 : -0.2));
+        pleat.castShadow = true;
+        this.scene.add(pleat);
+      }
     }
 
     // 5. Framed Vintage British Railway Travel Posters (North, West & East Walls)
@@ -772,73 +840,229 @@ export class RailwayRenderer3D {
       this.scene.add(c);
     }
 
-    // 6. Modern 3-Seater Sofa (South side facing table) & 2 Accent Armchairs
+    // 6. Realistic 3-Seater Sofa (South wall facing table: ~217cm W x 91cm D x 88cm H -> 76x32x31 units)
     const sofaGroup = new THREE.Group();
-    const sofaFab = new THREE.MeshStandardMaterial({ color: 0x3b5266, roughness: 0.85 });
-    const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(36, 4.2, 13), sofaFab);
-    sofaBase.position.set(0, 4.5, 0);
-    sofaBase.castShadow = true;
-    sofaGroup.add(sofaBase);
-    const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(36, 9, 3), sofaFab);
-    sofaBack.position.set(0, 9.5, 5.2);
-    sofaBack.castShadow = true;
-    sofaGroup.add(sofaBack);
-    for (const sx of [-17, 17]) {
-      const sArm = new THREE.Mesh(new THREE.BoxGeometry(2.6, 6.2, 13), sofaFab);
-      sArm.position.set(sx, 7.2, 0);
-      sofaGroup.add(sArm);
+    const sofaLegMat = new THREE.MeshStandardMaterial({ color: 0x4f331b, roughness: 0.6 });
+    const sofaFab = new THREE.MeshStandardMaterial({ color: 0x3b5266, roughness: 0.88, envMapIntensity: 0.25 });
+    const sofaCushMat = new THREE.MeshStandardMaterial({ color: 0x435d73, roughness: 0.92, envMapIntensity: 0.22 });
+    // Tapered oak legs (~13cm / 4.5 units)
+    for (const [lx, lz] of [[-34, -12.5], [34, -12.5], [-34, 12.5], [34, 12.5], [0, 12.5]]) {
+      const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.6, 4.5, 10), sofaLegMat);
+      sl.position.set(lx, 2.25, lz);
+      sl.castShadow = true;
+      sofaGroup.add(sl);
     }
-    sofaGroup.position.set(0, -28, 68);
+    // Upholstered base deck (Y = 4.5 to 10.5)
+    const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(75, 6.0, 31), sofaFab);
+    sofaBase.position.set(0, 7.5, 0);
+    sofaBase.castShadow = true;
+    sofaBase.receiveShadow = true;
+    sofaGroup.add(sofaBase);
+    // 3 individual seat cushions (top at Y = 15.6 -> ~44cm seat height)
+    for (const cx of [-22, 0, 22]) {
+      const seatCush = new THREE.Mesh(new THREE.BoxGeometry(21.4, 5.2, 25.5), sofaCushMat);
+      seatCush.position.set(cx, 13.0, -1.8);
+      seatCush.castShadow = true;
+      seatCush.receiveShadow = true;
+      sofaGroup.add(seatCush);
+    }
+    // Backrest frame + 3 angled back cushions (top at Y = 31 -> ~89cm)
+    const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(75, 20.5, 5.5), sofaFab);
+    sofaBack.position.set(0, 20.2, 12.6);
+    sofaBack.castShadow = true;
+    sofaBack.receiveShadow = true;
+    sofaGroup.add(sofaBack);
+    for (const cx of [-22, 0, 22]) {
+      const backCush = new THREE.Mesh(new THREE.BoxGeometry(21.2, 16.2, 5.4), sofaCushMat);
+      backCush.position.set(cx, 21.8, 8.2);
+      backCush.rotation.x = 0.14;
+      backCush.castShadow = true;
+      sofaGroup.add(backCush);
+    }
+    // Padded armrests
+    for (const sx of [-35.2, 35.2]) {
+      const sArm = new THREE.Mesh(new THREE.BoxGeometry(4.6, 11.6, 30.8), sofaFab);
+      sArm.position.set(sx, 16.0, 0);
+      sArm.castShadow = true;
+      sArm.receiveShadow = true;
+      sofaGroup.add(sArm);
+      const armTop = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 30.8, 10), sofaFab);
+      armTop.rotation.x = Math.PI / 2;
+      armTop.position.set(sx, 21.8, 0);
+      armTop.castShadow = true;
+      sofaGroup.add(armTop);
+    }
+    // Accent throw pillows
+    for (const [px, rotZ, col] of [[-29, -0.18, 0xc78938], [29, 0.18, 0xb55945]]) {
+      const pil = new THREE.Mesh(
+        new THREE.BoxGeometry(10.5, 10.5, 3.6),
+        new THREE.MeshStandardMaterial({ color: col, roughness: 0.9 })
+      );
+      pil.position.set(px, 20.0, 4.4);
+      pil.rotation.set(0.24, px < 0 ? 0.35 : -0.35, rotZ);
+      pil.castShadow = true;
+      sofaGroup.add(pil);
+    }
+    sofaGroup.position.set(0, -28, 74);
     this.scene.add(sofaGroup);
 
-    this._buildChair(-92, 14, Math.PI * 0.45, 0xc78938); // Mustard Armchair (West)
-    this._buildChair(92, -12, -Math.PI * 0.55, 0xb55945); // Terracotta Armchair (East)
-
-    // 7. Modern Bookshelf (West Wall)
-    const shelfMat = new THREE.MeshStandardMaterial({ color: 0x5c432c, roughness: 0.7 });
-    const bk = new THREE.Mesh(new THREE.BoxGeometry(7, 26, 22), shelfMat);
-    bk.position.set(-119, -15, -34);
-    bk.castShadow = true;
-    this.scene.add(bk);
-    const bookColors = [0xb83b35, 0x35698c, 0xd4a63f, 0x4b7a52, 0xe8dfd1];
-    for (let i = 0; i < 10; i++) {
-      const book = new THREE.Mesh(
-        new THREE.BoxGeometry(4, 3.6, 1.4),
-        new THREE.MeshStandardMaterial({ color: bookColors[i % bookColors.length] })
-      );
-      book.position.set(-116.5, -18 + (i % 3) * 6, -40 + i * 1.5);
-      this.scene.add(book);
+    // Oak Side Table beside the Sofa (West side) with Mug & Railway Magazine
+    const sideTable = new THREE.Group();
+    const oakMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.62 });
+    const stTop = new THREE.Mesh(new THREE.BoxGeometry(18, 1.3, 18), oakMat);
+    stTop.position.set(0, 18.6, 0);
+    stTop.castShadow = true;
+    stTop.receiveShadow = true;
+    sideTable.add(stTop);
+    for (const [lx, lz] of [[-7.2, -7.2], [7.2, -7.2], [-7.2, 7.2], [7.2, 7.2]]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.5, 18.2, 8), oakMat);
+      leg.position.set(lx, 9.1, lz);
+      leg.castShadow = true;
+      sideTable.add(leg);
     }
-
-    // 8. Modern Floor Lamp (South-East corner, glows in Dusk mode)
-    const lampPole = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.35, 0.5, 28, 8),
-      new THREE.MeshStandardMaterial({ color: 0x2b2d30, metalness: 0.6 })
+    const mag = new THREE.Mesh(
+      new THREE.BoxGeometry(7.2, 0.35, 9.8),
+      new THREE.MeshStandardMaterial({ color: 0xd9483b, roughness: 0.7 })
     );
-    lampPole.position.set(92, -14, 42);
+    mag.position.set(-2.2, 19.45, 1.2);
+    mag.rotation.y = 0.25;
+    sideTable.add(mag);
+    const mug = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.3, 1.2, 2.8, 12),
+      new THREE.MeshStandardMaterial({ color: 0xf2ede2, roughness: 0.35 })
+    );
+    mug.position.set(4.2, 20.65, -2.5);
+    mug.castShadow = true;
+    sideTable.add(mug);
+    sideTable.position.set(-54, -28, 72);
+    this.scene.add(sideTable);
+
+    this._buildChair(-100, 12, Math.PI * 0.45, 0xc78938); // Mustard Armchair (West)
+    this._buildChair(100, -14, -Math.PI * 0.55, 0xb55945); // Terracotta Armchair (East)
+
+    // 7. Tall Heritage Bookcase (West Wall: ~125cm W x 37cm D x 194cm H -> 44x13x68 units)
+    const shelfMat = new THREE.MeshStandardMaterial({ color: 0x563c26, roughness: 0.68 });
+    const bkGroup = new THREE.Group();
+    // Back panel & plinth & crown
+    const bkBack = new THREE.Mesh(new THREE.BoxGeometry(1.0, 66, 43), shelfMat);
+    bkBack.position.set(-5.8, 34, 0);
+    bkGroup.add(bkBack);
+    const bkPlinth = new THREE.Mesh(new THREE.BoxGeometry(12.2, 3.2, 44), shelfMat);
+    bkPlinth.position.set(0, 1.6, 0);
+    bkGroup.add(bkPlinth);
+    const bkCrown = new THREE.Mesh(new THREE.BoxGeometry(13.8, 2.4, 45.6), shelfMat);
+    bkCrown.position.set(0.3, 66.8, 0);
+    bkCrown.castShadow = true;
+    bkGroup.add(bkCrown);
+    // Side uprights
+    for (const sz of [-21.4, 21.4]) {
+      const side = new THREE.Mesh(new THREE.BoxGeometry(12.6, 65, 1.4), shelfMat);
+      side.position.set(0, 33.5, sz);
+      side.castShadow = true;
+      side.receiveShadow = true;
+      bkGroup.add(side);
+    }
+    // 5 Shelves
+    const shelfYs = [3.6, 18.5, 33.5, 48.5, 64.5];
+    for (const sy of shelfYs) {
+      const sh = new THREE.Mesh(new THREE.BoxGeometry(12.2, 1.3, 41.6), shelfMat);
+      sh.position.set(0, sy, 0);
+      sh.castShadow = true;
+      sh.receiveShadow = true;
+      bkGroup.add(sh);
+    }
+    // Books across shelves
+    const bookColors = [0x9e3630, 0x2d5a78, 0xc49535, 0x3b6944, 0xd9cfbe, 0x6b3a54, 0x455363];
+    for (let row = 0; row < 3; row++) {
+      const baseY = shelfYs[row + 1] + 0.65;
+      let zCur = -19.2;
+      for (let i = 0; i < 14; i++) {
+        const bw = 1.6 + ((i * 7 + row * 3) % 4) * 0.45;
+        const bh = 7.2 + ((i * 5 + row * 2) % 5) * 0.9;
+        const bd = 7.2 + (i % 3) * 0.8;
+        if (zCur + bw > 19) break;
+        const book = new THREE.Mesh(
+          new THREE.BoxGeometry(bd, bh, bw),
+          new THREE.MeshStandardMaterial({ color: bookColors[(i + row * 2) % bookColors.length], roughness: 0.78 })
+        );
+        book.position.set(-0.6, baseY + bh * 0.5, zCur + bw * 0.5);
+        book.castShadow = true;
+        bkGroup.add(book);
+        zCur += bw + 0.22;
+      }
+    }
+    // Small Brass Mantel Clock on top-middle shelf
+    const clockBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.2, 3.2, 2.8, 16),
+      new THREE.MeshStandardMaterial({ color: 0xc9a33a, metalness: 0.75, roughness: 0.28 })
+    );
+    clockBody.rotation.z = Math.PI / 2;
+    clockBody.position.set(0.5, shelfYs[3] + 3.9, 13.5);
+    bkGroup.add(clockBody);
+    bkGroup.position.set(-117.5, -28, -34);
+    this.scene.add(bkGroup);
+
+    // 8. Standard Floor Lamp (South-East corner: ~165cm / 58 units tall, glows in Dusk mode)
+    const lampBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(5.2, 5.8, 1.4, 18),
+      new THREE.MeshStandardMaterial({ color: 0x3a3530, metalness: 0.65, roughness: 0.35 })
+    );
+    lampBase.position.set(98, -27.3, 48);
+    lampBase.castShadow = true;
+    this.scene.add(lampBase);
+    const lampPole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.55, 0.75, 52, 10),
+      new THREE.MeshStandardMaterial({ color: 0x2b2d30, metalness: 0.65, roughness: 0.35 })
+    );
+    lampPole.position.set(98, -1, 48);
+    lampPole.castShadow = true;
     this.scene.add(lampPole);
     this.roomLampShadeMat = new THREE.MeshBasicMaterial({ color: 0xf5ebd6 });
-    const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 4.2, 4.8, 14, 1, true), this.roomLampShadeMat);
-    lampShade.position.set(92, 1.5, 42);
+    const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 7.6, 9.6, 18, 1, true), this.roomLampShadeMat);
+    lampShade.position.set(98, 25.5, 48);
     this.scene.add(lampShade);
-    this.roomLampLight = new THREE.PointLight(0xffcb80, 0.35, 160);
-    this.roomLampLight.position.set(92, 0, 42);
+    this.roomLampLight = new THREE.PointLight(0xffcb80, 0.35, 180);
+    this.roomLampLight.position.set(98, 24.5, 48);
     this.scene.add(this.roomLampLight);
 
-    // 9. Indoor Potted Plant (North-West corner)
-    const pot = new THREE.Mesh(
-      new THREE.CylinderGeometry(3.2, 2.4, 5.5, 12),
-      new THREE.MeshStandardMaterial({ color: 0xe8e2d5, roughness: 0.5 })
+    // 9. Tall Indoor Potted Plant (North-West corner: ~145cm / 50 units tall)
+    const plantGroup = new THREE.Group();
+    const potMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd0, roughness: 0.45 });
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 4.6, 12, 16), potMat);
+    pot.position.set(0, 6.0, 0);
+    pot.castShadow = true;
+    plantGroup.add(pot);
+    const soil = new THREE.Mesh(
+      new THREE.CylinderGeometry(5.6, 5.6, 0.8, 14),
+      new THREE.MeshStandardMaterial({ color: 0x3b2a1c, roughness: 0.95 })
     );
-    pot.position.set(-96, -25.2, -62);
-    this.scene.add(pot);
-    const plantMat = new THREE.MeshStandardMaterial({ color: 0x2f6932, roughness: 0.8 });
-    for (let i = 0; i < 5; i++) {
-      const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(2.6, 0), plantMat);
-      const a = (i / 5) * Math.PI * 2;
-      leaf.position.set(-96 + Math.cos(a) * 2.2, -20 + (i % 2) * 2, -62 + Math.sin(a) * 2.2);
-      this.scene.add(leaf);
+    soil.position.set(0, 11.4, 0);
+    plantGroup.add(soil);
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0x5c432c, roughness: 0.85 });
+    const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x2e6632, roughness: 0.75 });
+    const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x3f7d40, roughness: 0.75 });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.3;
+      const h = 24 + (i % 3) * 6.5;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.55, h, 7), stemMat);
+      stem.position.set(Math.cos(a) * 2.5, 11 + h * 0.45, Math.sin(a) * 2.5);
+      stem.rotation.z = -Math.cos(a) * 0.22;
+      stem.rotation.x = Math.sin(a) * 0.22;
+      plantGroup.add(stem);
+      const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(4.8 + (i % 2) * 1.1, 1), i % 2 === 0 ? leafMat1 : leafMat2);
+      leaf.scale.set(1.25, 0.65, 1.0);
+      leaf.position.set(Math.cos(a) * 6.2, 11 + h * 0.9, Math.sin(a) * 6.2);
+      leaf.rotation.y = a;
+      leaf.castShadow = true;
+      plantGroup.add(leaf);
     }
+    const crownLeaf = new THREE.Mesh(new THREE.DodecahedronGeometry(5.2, 1), leafMat2);
+    crownLeaf.scale.set(1.1, 0.8, 1.1);
+    crownLeaf.position.set(0, 44, 0);
+    crownLeaf.castShadow = true;
+    plantGroup.add(crownLeaf);
+    plantGroup.position.set(-100, -28, -68);
+    this.scene.add(plantGroup);
 
     // Expanded Grand Club Plywood Baseboard Rim (148 x 84)
     const rim = new THREE.Mesh(
@@ -850,15 +1074,49 @@ export class RailwayRenderer3D {
     rim.receiveShadow = true;
     this.scene.add(rim);
 
-    // Table Legs
-    const legGeo = new THREE.BoxGeometry(2.5, 26, 2.5);
-    const legMat = new THREE.MeshLambertMaterial({ color: 0x4a321d });
-    [[-71, -39], [71, -39], [-71, 39], [71, 39]].forEach(([lx, lz]) => {
+    // Layout Table Joinery: 6 Timber Legs, Apron Rails, Cross-Stretchers & Under-Table Shelf
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x4a321d, roughness: 0.68 });
+    const legGeo = new THREE.BoxGeometry(3.4, 25.8, 3.4);
+    for (const [lx, lz] of [[-71, -39], [0, -39], [71, -39], [-71, 39], [0, 39], [71, 39]]) {
       const leg = new THREE.Mesh(legGeo, legMat);
-      leg.position.set(lx, -15, lz);
+      leg.position.set(lx, -15.1, lz);
       leg.castShadow = true;
       this.scene.add(leg);
-    });
+    }
+    // Under-board perimeter apron rails
+    for (const az of [-39, 39]) {
+      const apronFB = new THREE.Mesh(new THREE.BoxGeometry(142, 3.2, 1.8), legMat);
+      apronFB.position.set(0, -3.8, az);
+      this.scene.add(apronFB);
+      const stretcherFB = new THREE.Mesh(new THREE.BoxGeometry(142, 1.8, 1.8), legMat);
+      stretcherFB.position.set(0, -21.5, az);
+      this.scene.add(stretcherFB);
+    }
+    for (const ax of [-71, 0, 71]) {
+      const apronLR = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3.2, 78), legMat);
+      apronLR.position.set(ax, -3.8, 0);
+      this.scene.add(apronLR);
+      const stretcherLR = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.8, 78), legMat);
+      stretcherLR.position.set(ax, -21.5, 0);
+      this.scene.add(stretcherLR);
+    }
+    // Under-table storage shelf & hobby stock boxes
+    const underShelf = new THREE.Mesh(new THREE.BoxGeometry(58, 1.0, 36), legMat);
+    underShelf.position.set(-35, -20.2, 0);
+    underShelf.receiveShadow = true;
+    this.scene.add(underShelf);
+    for (const [bx, bz, bw, bh, bd, bcol] of [
+      [-45, -4, 18, 6.5, 14, 0xc29b61],
+      [-24, 5, 16, 5.2, 12, 0x3b5978]
+    ]) {
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(bw, bh, bd),
+        new THREE.MeshStandardMaterial({ color: bcol, roughness: 0.8 })
+      );
+      box.position.set(bx, -19.7 + bh * 0.5, bz);
+      box.castShadow = true;
+      this.scene.add(box);
+    }
 
     // Brass Corner Brackets
     const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.7, roughness: 0.3 });
