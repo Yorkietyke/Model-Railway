@@ -417,17 +417,46 @@
   <div id="timetable-editor-modal" class="modal-backdrop hidden">
     <div class="modal-card timetable-editor-card">
       <div class="modal-header">
-        <h2>Timetable Editor &amp; Import</h2>
-        <button id="btn-close-tt-editor" class="icon-btn">✕</button>
+        <h2>Timetable Builder</h2>
+        <div class="tt-header-controls">
+          <button id="btn-tt-mode-toggle" class="route-btn" type="button">Raw JSON</button>
+          <button id="btn-close-tt-editor" class="icon-btn" type="button">✕</button>
+        </div>
       </div>
-      <p class="consist-note">Each service needs <code>id, stock, type, from, to, depart, arrive</code>. Times are sim minutes from midnight (e.g. 480 = 08:00). Stations: oakworth_p1, oakworth_p2, oakworth_p3, south_central, north_parkway, southgate.</p>
-      <textarea id="tt-editor-text" spellcheck="false"></textarea>
+
+      <div class="tt-builder-top">
+        <label class="tt-name-label">
+          <span>Day Name</span>
+          <input id="tt-editor-name" type="text" maxlength="60" placeholder="Saturday Club Day" />
+        </label>
+        <div class="tt-template-bar">
+          <span class="tt-template-lbl">Templates:</span>
+          <button id="btn-tt-default" class="route-btn" type="button">Default Day</button>
+          <button id="btn-tt-tpl-gentle" class="route-btn" type="button">Gentle Branch</button>
+          <button id="btn-tt-tpl-express" class="route-btn" type="button">Busy Express</button>
+          <button id="btn-tt-tpl-blank" class="route-btn" type="button">Blank Slate</button>
+        </div>
+      </div>
+
+      <div id="tt-visual-pane">
+        <p class="consist-note">Pick a train, where it starts and ends, and when it leaves. Arrival times are worked out for you automatically!</p>
+        <div id="tt-service-list" class="tt-service-list"></div>
+        <div class="tt-add-row">
+          <button id="btn-tt-add-trip" class="route-btn tt-add-btn" type="button">+ Add Train Trip</button>
+        </div>
+        <div id="tt-editor-warnings" class="tt-editor-warnings hidden"></div>
+      </div>
+
+      <div id="tt-json-pane" class="hidden">
+        <p class="consist-note">Advanced JSON view. Each service needs <code>id, stock, type, from, to, depart, arrive</code> (sim minutes from midnight, e.g. 480 = 08:00).</p>
+        <textarea id="tt-editor-text" spellcheck="false"></textarea>
+      </div>
+
       <div id="tt-editor-status" class="tt-editor-status"></div>
       <div class="tt-editor-actions">
-        <button id="btn-tt-apply" class="route-btn">Apply</button>
-        <button id="btn-tt-export" class="route-btn">Export JSON</button>
-        <button id="btn-tt-load-file" class="route-btn">Load File…</button>
-        <button id="btn-tt-default" class="route-btn">Default Day</button>
+        <button id="btn-tt-apply" class="route-btn tt-apply-btn" type="button">Apply Timetable</button>
+        <button id="btn-tt-export" class="route-btn" type="button">Export JSON</button>
+        <button id="btn-tt-load-file" class="route-btn" type="button">Load File…</button>
         <input type="file" id="tt-file-input" accept=".json,application/json" style="display:none" />
       </div>
     </div>

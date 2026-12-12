@@ -527,6 +527,16 @@ const ttFileInput = document.getElementById('tt-file-input');
 const ttLoadFileBtn = document.getElementById('btn-tt-load-file');
 const ttDefaultBtn = document.getElementById('btn-tt-default');
 const ttCloseEditorBtn = document.getElementById('btn-close-tt-editor');
+const ttModeToggleBtn = document.getElementById('btn-tt-mode-toggle');
+const ttEditorName = document.getElementById('tt-editor-name');
+const ttVisualPane = document.getElementById('tt-visual-pane');
+const ttJsonPane = document.getElementById('tt-json-pane');
+const ttServiceList = document.getElementById('tt-service-list');
+const ttAddTripBtn = document.getElementById('btn-tt-add-trip');
+const ttEditorWarnings = document.getElementById('tt-editor-warnings');
+const ttTplGentleBtn = document.getElementById('btn-tt-tpl-gentle');
+const ttTplExpressBtn = document.getElementById('btn-tt-tpl-express');
+const ttTplBlankBtn = document.getElementById('btn-tt-tpl-blank');
 
 audio.onPAStateChange = (state) => {
   if (!paBanner) return;
@@ -848,11 +858,380 @@ if (closeDebriefBtn && debriefModal) {
     if (e.target === debriefModal) debriefModal.classList.add('hidden');
   });
 }
+const TT_STOCK_OPTIONS = [
+  { id: 'scotsman', label: 'Flying Scotsman (Steam)', defaultType: 'express' },
+  { id: 'king', label: 'GWR King Class (Steam)', defaultType: 'passenger' },
+  { id: 'class47', label: 'Class 47 (Diesel)', defaultType: 'passenger' },
+  { id: 'deltic', label: 'Class 55 Deltic (Diesel)', defaultType: 'express' },
+  { id: 'hst125', label: 'InterCity 125 (HST)', defaultType: 'express' }
+];
+const TT_STATION_OPTIONS = [
+  { id: 'oakworth_p1', label: 'Oakworth P1 (Outer)' },
+  { id: 'oakworth_p2', label: 'Oakworth P2 (Inner)' },
+  { id: 'oakworth_p3', label: 'Oakworth P3 (Bay)' },
+  { id: 'south_central', label: 'South Central' },
+  { id: 'north_parkway', label: 'North Parkway' },
+  { id: 'southgate', label: 'Southgate' }
+];
+const TT_STOCK_NAME = Object.fromEntries(TT_STOCK_OPTIONS.map(s => [s.id, s.label]));
+const TT_STATION_NAME = Object.fromEntries(TT_STATION_OPTIONS.map(s => [s.id, s.label]));
+
+let ttEditorMode = 'visual'; // 'visual' | 'json'
+let ttDraftName = 'Saturday Club Day';
+let ttDraftServices = [];
+
+function ttMinsToTime(mins) {
+  const m = Math.max(0, Math.min(1439, Math.round(Number(mins) || 0)));
+  const hh = String(Math.floor(m / 60)).padStart(2, '0');
+  const mm = String(m % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+function ttTimeToMins(str, fallback = 480) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(str || '').trim());
+  if (!m) return fallback;
+  const hh = Math.max(0, Math.min(23, parseInt(m[1], 10)));
+  const mm = Math.max(0, Math.min(59, parseInt(m[2], 10)));
+  return hh * 60 + mm;
+}
+
+function ttEstimateDuration(fromId, toId, type) {
+  const cross = fromId !== toId;
+  if (type === 'express') return cross ? 4 : 3;
+  if (type === 'freight') return cross ? 6 : 5;
+  return cross ? 5 : 4;
+}
+
+function ttMakeHeadcode(idx, type) {
+  const prefix = type === 'express' ? '1A' : (type === 'freight' ? '6M' : '2B');
+  return `${prefix}${String(idx + 1).padStart(2, '0')}`;
+}
+
+function ttDraftToJSON() {
+  const services = ttDraftServices.map((s, idx) => ({
+    id: s.id || ttMakeHeadcode(idx, s.type),
+    stock: s.stock,
+    type: s.type,
+    from: s.from,
+    to: s.to,
+    depart: Math.round(s.depart),
+    arrive: Math.max(Math.round(s.depart) + 1, Math.round(s.arrive))
+  }));
+  return JSON.stringify({
+    name: (ttDraftName || 'Custom Timetable').trim() || 'Custom Timetable',
+    services
+  }, null, 2);
+}
+
+function ttLoadFromJSONString(jsonText) {
+  let data;
+  try {
+    data = JSON.parse(jsonText);
+  } catch (_) {
+    return false;
+  }
+  if (!data || !Array.isArray(data.services)) return false;
+  ttDraftName = String(data.name || 'Custom Timetable').slice(0, 60);
+  ttDraftServices = data.services
+    .filter(raw => raw && typeof raw === 'object'
+      && Object.hasOwn(TIMETABLE_STATIONS, raw.from)
+      && Object.hasOwn(TIMETABLE_STATIONS, raw.to))
+    .slice(0, 200)
+    .map((raw, idx) => {
+      const depart = isFinite(Number(raw.depart)) ? Math.round(Number(raw.depart)) : 480;
+      const arrive = isFinite(Number(raw.arrive)) && Number(raw.arrive) > depart
+        ? Math.round(Number(raw.arrive))
+        : depart + ttEstimateDuration(raw.from, raw.to, raw.type);
+      const type = raw.type === 'express' ? 'express' : (raw.type === 'freight' ? 'freight' : 'passenger');
+      return {
+        id: String(raw.id || ttMakeHeadcode(idx, type)).slice(0, 24),
+        stock: String(raw.stock || 'scotsman').slice(0, 32),
+        type,
+        from: raw.from,
+        to: raw.to,
+        depart,
+        arrive
+      };
+    });
+  return true;
+}
+
+function ttUpdateWarnings() {
+  if (!ttEditorWarnings) return;
+  const notes = [];
+  const byStock = new Map();
+  for (const s of ttDraftServices) {
+    if (!byStock.has(s.stock)) byStock.set(s.stock, []);
+    byStock.get(s.stock).push(s);
+  }
+  for (const [stock, list] of byStock.entries()) {
+    const sorted = [...list].sort((a, b) => a.depart - b.depart);
+    const trainName = TT_STOCK_NAME[stock] || stock;
+    for (let i = 1; i < sorted.length; i++) {
+      const prev = sorted[i - 1];
+      const cur = sorted[i];
+      if (cur.from !== prev.to) {
+        notes.push(`${trainName} finishes at ${TT_STATION_NAME[prev.to] || prev.to} at ${ttMinsToTime(prev.arrive)}, so its next trip should start there (not ${TT_STATION_NAME[cur.from] || cur.from}).`);
+      } else if (cur.depart < prev.arrive + 1) {
+        notes.push(`${trainName} arrives at ${ttMinsToTime(prev.arrive)} — leave at least 1–2 mins before departing again.`);
+      }
+    }
+  }
+  for (let i = 0; i < ttDraftServices.length; i++) {
+    for (let j = i + 1; j < ttDraftServices.length; j++) {
+      const a = ttDraftServices[i];
+      const b = ttDraftServices[j];
+      if (a.stock !== b.stock && a.from === b.from && Math.abs(a.depart - b.depart) <= 1) {
+        notes.push(`Both ${TT_STOCK_NAME[a.stock] || a.stock} and ${TT_STOCK_NAME[b.stock] || b.stock} depart ${TT_STATION_NAME[a.from] || a.from} around ${ttMinsToTime(a.depart)} — stagger them by 3+ mins.`);
+      }
+    }
+  }
+  if (!notes.length) {
+    ttEditorWarnings.classList.add('hidden');
+    ttEditorWarnings.textContent = '';
+  } else {
+    ttEditorWarnings.textContent = '';
+    for (const n of notes.slice(0, 4)) {
+      const div = document.createElement('div');
+      div.textContent = `⚠ ${n}`;
+      ttEditorWarnings.appendChild(div);
+    }
+    ttEditorWarnings.classList.remove('hidden');
+  }
+}
+
+function ttRenderVisualBuilder() {
+  if (ttEditorName) ttEditorName.value = ttDraftName;
+  if (!ttServiceList) return;
+  ttServiceList.textContent = '';
+
+  if (!ttDraftServices.length) {
+    const empty = document.createElement('div');
+    empty.className = 'consist-note';
+    empty.textContent = 'No trips yet. Click "+ Add Train Trip" below or pick a template above.';
+    ttServiceList.appendChild(empty);
+  }
+
+  ttDraftServices.forEach((svc, idx) => {
+    const card = document.createElement('div');
+    card.className = 'tt-card';
+
+    const num = document.createElement('div');
+    num.className = 'tt-card-num';
+    num.textContent = `#${idx + 1}`;
+    card.appendChild(num);
+
+    const makeField = (labelText, control) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'tt-field';
+      const lbl = document.createElement('label');
+      lbl.textContent = labelText;
+      wrap.appendChild(lbl);
+      wrap.appendChild(control);
+      return wrap;
+    };
+
+    const stockSel = document.createElement('select');
+    for (const opt of TT_STOCK_OPTIONS) {
+      const o = document.createElement('option');
+      o.value = opt.id;
+      o.textContent = opt.label;
+      if (opt.id === svc.stock) o.selected = true;
+      stockSel.appendChild(o);
+    }
+    stockSel.addEventListener('change', () => {
+      svc.stock = stockSel.value;
+      const match = TT_STOCK_OPTIONS.find(x => x.id === svc.stock);
+      if (match) svc.type = match.defaultType;
+      ttRenderVisualBuilder();
+    });
+    card.appendChild(makeField('Train', stockSel));
+
+    const fromSel = document.createElement('select');
+    const toSel = document.createElement('select');
+    for (const st of TT_STATION_OPTIONS) {
+      const o1 = document.createElement('option');
+      o1.value = st.id;
+      o1.textContent = st.label;
+      if (st.id === svc.from) o1.selected = true;
+      fromSel.appendChild(o1);
+
+      const o2 = document.createElement('option');
+      o2.value = st.id;
+      o2.textContent = st.label;
+      if (st.id === svc.to) o2.selected = true;
+      toSel.appendChild(o2);
+    }
+    fromSel.addEventListener('change', () => {
+      svc.from = fromSel.value;
+      svc.arrive = svc.depart + ttEstimateDuration(svc.from, svc.to, svc.type);
+      ttRenderVisualBuilder();
+    });
+    toSel.addEventListener('change', () => {
+      svc.to = toSel.value;
+      svc.arrive = svc.depart + ttEstimateDuration(svc.from, svc.to, svc.type);
+      ttRenderVisualBuilder();
+    });
+    card.appendChild(makeField('From', fromSel));
+    card.appendChild(makeField('To', toSel));
+
+    const timesRow = document.createElement('div');
+    timesRow.className = 'tt-card-times';
+
+    const depInput = document.createElement('input');
+    depInput.type = 'time';
+    depInput.value = ttMinsToTime(svc.depart);
+    depInput.addEventListener('change', () => {
+      const dur = Math.max(1, svc.arrive - svc.depart);
+      svc.depart = ttTimeToMins(depInput.value, svc.depart);
+      svc.arrive = svc.depart + dur;
+      ttRenderVisualBuilder();
+    });
+    timesRow.appendChild(makeField('Leaves', depInput));
+
+    const arrInput = document.createElement('input');
+    arrInput.type = 'time';
+    arrInput.value = ttMinsToTime(svc.arrive);
+    arrInput.addEventListener('change', () => {
+      const nextArr = ttTimeToMins(arrInput.value, svc.arrive);
+      svc.arrive = nextArr > svc.depart ? nextArr : svc.depart + 1;
+      ttRenderVisualBuilder();
+    });
+    timesRow.appendChild(makeField('Arrives', arrInput));
+
+    const typeSel = document.createElement('select');
+    for (const [val, txt] of [['express', 'Express'], ['passenger', 'Passenger'], ['freight', 'Freight']]) {
+      const o = document.createElement('option');
+      o.value = val;
+      o.textContent = txt;
+      if (val === svc.type) o.selected = true;
+      typeSel.appendChild(o);
+    }
+    typeSel.addEventListener('change', () => {
+      svc.type = typeSel.value;
+      svc.id = ttMakeHeadcode(idx, svc.type);
+      svc.arrive = svc.depart + ttEstimateDuration(svc.from, svc.to, svc.type);
+      ttRenderVisualBuilder();
+    });
+    const typeWrap = makeField('Service Type', typeSel);
+    typeWrap.classList.add('tt-card-type');
+    timesRow.appendChild(typeWrap);
+
+    card.appendChild(timesRow);
+
+    const btns = document.createElement('div');
+    btns.className = 'tt-card-btns';
+
+    const dupBtn = document.createElement('button');
+    dupBtn.type = 'button';
+    dupBtn.className = 'tt-mini-btn';
+    dupBtn.textContent = 'Next Leg';
+    dupBtn.title = 'Add the next trip for this train starting where this one finishes';
+    dupBtn.addEventListener('click', () => {
+      const nextDep = svc.arrive + 2;
+      const nextDur = ttEstimateDuration(svc.to, svc.to, svc.type);
+      ttDraftServices.splice(idx + 1, 0, {
+        id: ttMakeHeadcode(ttDraftServices.length, svc.type),
+        stock: svc.stock,
+        type: svc.type,
+        from: svc.to,
+        to: svc.to,
+        depart: nextDep,
+        arrive: nextDep + nextDur
+      });
+      ttRenderVisualBuilder();
+    });
+    btns.appendChild(dupBtn);
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'tt-mini-btn danger';
+    delBtn.textContent = 'Remove';
+    delBtn.addEventListener('click', () => {
+      ttDraftServices.splice(idx, 1);
+      ttRenderVisualBuilder();
+    });
+    btns.appendChild(delBtn);
+
+    card.appendChild(btns);
+    ttServiceList.appendChild(card);
+  });
+
+  ttUpdateWarnings();
+  if (ttEditorText) ttEditorText.value = ttDraftToJSON();
+}
+
+function ttSetMode(mode) {
+  if (mode === 'json' && ttEditorMode !== 'json') {
+    if (ttEditorText) ttEditorText.value = ttDraftToJSON();
+  } else if (mode === 'visual' && ttEditorMode !== 'visual') {
+    if (ttEditorText && !ttLoadFromJSONString(ttEditorText.value)) {
+      if (ttEditorStatus) ttEditorStatus.textContent = 'Fix JSON syntax before switching back to Visual Builder';
+      return;
+    }
+    ttRenderVisualBuilder();
+  }
+  ttEditorMode = mode;
+  if (ttVisualPane) ttVisualPane.classList.toggle('hidden', mode !== 'visual');
+  if (ttJsonPane) ttJsonPane.classList.toggle('hidden', mode !== 'json');
+  if (ttModeToggleBtn) ttModeToggleBtn.textContent = mode === 'visual' ? 'Raw JSON' : 'Visual Builder';
+}
+
+function ttLoadTemplate(name, services, statusMsg) {
+  ttDraftName = name;
+  ttDraftServices = services.map((s, idx) => ({
+    id: s.id || ttMakeHeadcode(idx, s.type),
+    stock: s.stock,
+    type: s.type,
+    from: s.from,
+    to: s.to,
+    depart: s.depart,
+    arrive: s.arrive
+  }));
+  ttRenderVisualBuilder();
+  if (ttEditorStatus) ttEditorStatus.textContent = statusMsg;
+}
+
+if (ttEditorName) {
+  ttEditorName.addEventListener('input', () => {
+    ttDraftName = ttEditorName.value;
+    if (ttEditorText) ttEditorText.value = ttDraftToJSON();
+  });
+}
+if (ttModeToggleBtn) {
+  ttModeToggleBtn.addEventListener('click', () => {
+    ttSetMode(ttEditorMode === 'visual' ? 'json' : 'visual');
+  });
+}
+if (ttAddTripBtn) {
+  ttAddTripBtn.addEventListener('click', () => {
+    const last = ttDraftServices[ttDraftServices.length - 1];
+    const stock = last ? last.stock : 'scotsman';
+    const type = last ? last.type : 'express';
+    const from = last ? last.to : 'oakworth_p1';
+    const to = from;
+    const depart = last ? last.arrive + 2 : 480;
+    const arrive = depart + ttEstimateDuration(from, to, type);
+    ttDraftServices.push({
+      id: ttMakeHeadcode(ttDraftServices.length, type),
+      stock,
+      type,
+      from,
+      to,
+      depart,
+      arrive
+    });
+    ttRenderVisualBuilder();
+    if (ttServiceList) ttServiceList.scrollTop = ttServiceList.scrollHeight;
+  });
+}
 if (ttEditBtn && ttEditorModal) {
   ttEditBtn.addEventListener('click', () => {
-    if (ttEditorText) ttEditorText.value = timetable.exportJSON();
-    if (ttEditorStatus) ttEditorStatus.textContent = 'Edit JSON, then Apply. Stations: '
-      + Object.keys(TIMETABLE_STATIONS).join(', ');
+    const json = timetable.exportJSON();
+    ttLoadFromJSONString(json);
+    ttSetMode('visual');
+    ttRenderVisualBuilder();
+    if (ttEditorStatus) ttEditorStatus.textContent = 'Edit trips below, then press Apply Timetable';
     ttEditorModal.classList.remove('hidden');
   });
 }
@@ -862,9 +1241,10 @@ if (ttCloseEditorBtn && ttEditorModal) {
     if (e.target === ttEditorModal) ttEditorModal.classList.add('hidden');
   });
 }
-if (ttApplyBtn && ttEditorText) {
+if (ttApplyBtn) {
   ttApplyBtn.addEventListener('click', () => {
-    const res = timetable.importJSON(ttEditorText.value);
+    const json = ttEditorMode === 'visual' ? ttDraftToJSON() : (ttEditorText ? ttEditorText.value : '');
+    const res = timetable.importJSON(json);
     if (ttEditorStatus) ttEditorStatus.textContent = res.message;
     if (res.ok) {
       syncTimetableControls();
@@ -875,7 +1255,7 @@ if (ttApplyBtn && ttEditorText) {
 }
 if (ttExportBtn) {
   ttExportBtn.addEventListener('click', () => {
-    const json = timetable.exportJSON();
+    const json = ttEditorMode === 'visual' ? ttDraftToJSON() : timetable.exportJSON();
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -899,8 +1279,12 @@ if (ttLoadFileBtn && ttFileInput) {
     }
     const reader = new FileReader();
     reader.onload = () => {
-      if (ttEditorText) ttEditorText.value = String(reader.result);
-      if (ttEditorStatus) ttEditorStatus.textContent = `Loaded ${file.name} — press Apply`;
+      const text = String(reader.result);
+      if (ttEditorText) ttEditorText.value = text;
+      if (ttEditorMode === 'visual' && ttLoadFromJSONString(text)) {
+        ttRenderVisualBuilder();
+      }
+      if (ttEditorStatus) ttEditorStatus.textContent = `Loaded ${file.name} — press Apply Timetable`;
     };
     reader.readAsText(file);
     ttFileInput.value = '';
@@ -909,10 +1293,42 @@ if (ttLoadFileBtn && ttFileInput) {
 if (ttDefaultBtn) {
   ttDefaultBtn.addEventListener('click', () => {
     timetable.resetToDefault();
-    if (ttEditorText) ttEditorText.value = timetable.exportJSON();
-    if (ttEditorStatus) ttEditorStatus.textContent = 'Default Saturday diagram restored — press Apply or Start Day';
+    ttLoadFromJSONString(timetable.exportJSON());
+    ttRenderVisualBuilder();
+    if (ttEditorStatus) ttEditorStatus.textContent = 'Default Saturday diagram restored — press Apply Timetable or Start Day';
     syncTimetableControls();
     refreshTimetablePanel();
+  });
+}
+if (ttTplGentleBtn) {
+  ttTplGentleBtn.addEventListener('click', () => {
+    ttLoadTemplate('Gentle Branch Line', [
+      { stock: 'class47', type: 'passenger', from: 'oakworth_p2', to: 'oakworth_p2', depart: 480, arrive: 484 },
+      { stock: 'king', type: 'passenger', from: 'north_parkway', to: 'north_parkway', depart: 483, arrive: 487 },
+      { stock: 'scotsman', type: 'express', from: 'oakworth_p1', to: 'oakworth_p1', depart: 486, arrive: 490 },
+      { stock: 'class47', type: 'passenger', from: 'oakworth_p2', to: 'oakworth_p2', depart: 490, arrive: 494 },
+      { stock: 'king', type: 'passenger', from: 'north_parkway', to: 'north_parkway', depart: 493, arrive: 497 }
+    ], 'Loaded "Gentle Branch Line" — press Apply Timetable');
+  });
+}
+if (ttTplExpressBtn) {
+  ttTplExpressBtn.addEventListener('click', () => {
+    ttLoadTemplate('Busy Express Day', [
+      { stock: 'scotsman', type: 'express', from: 'oakworth_p1', to: 'south_central', depart: 480, arrive: 484 },
+      { stock: 'deltic', type: 'express', from: 'south_central', to: 'oakworth_p1', depart: 480, arrive: 484 },
+      { stock: 'hst125', type: 'express', from: 'southgate', to: 'southgate', depart: 482, arrive: 485 },
+      { stock: 'king', type: 'passenger', from: 'north_parkway', to: 'north_parkway', depart: 484, arrive: 488 },
+      { stock: 'scotsman', type: 'express', from: 'south_central', to: 'south_central', depart: 487, arrive: 490 },
+      { stock: 'deltic', type: 'express', from: 'oakworth_p1', to: 'oakworth_p1', depart: 487, arrive: 490 },
+      { stock: 'hst125', type: 'express', from: 'southgate', to: 'southgate', depart: 489, arrive: 492 }
+    ], 'Loaded "Busy Express Day" — press Apply Timetable');
+  });
+}
+if (ttTplBlankBtn) {
+  ttTplBlankBtn.addEventListener('click', () => {
+    ttLoadTemplate('My Custom Timetable', [
+      { stock: 'scotsman', type: 'express', from: 'oakworth_p1', to: 'oakworth_p1', depart: 480, arrive: 484 }
+    ], 'Started a blank timetable with 1 sample trip — add more below!');
   });
 }
 if (signallerModeBtn) {
