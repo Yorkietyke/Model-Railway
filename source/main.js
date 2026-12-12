@@ -537,6 +537,20 @@ const ttEditorWarnings = document.getElementById('tt-editor-warnings');
 const ttTplGentleBtn = document.getElementById('btn-tt-tpl-gentle');
 const ttTplExpressBtn = document.getElementById('btn-tt-tpl-express');
 const ttTplBlankBtn = document.getElementById('btn-tt-tpl-blank');
+const ttKidModeBtn = document.getElementById('btn-tt-kid-mode');
+const ttKidPane = document.getElementById('tt-kid-pane');
+const ttKidTrains = document.getElementById('tt-kid-trains');
+const ttKidFrom = document.getElementById('tt-kid-from');
+const ttKidTo = document.getElementById('tt-kid-to');
+const ttKidLoopBtn = document.getElementById('btn-tt-kid-loop');
+const ttKidNowBtn = document.getElementById('btn-tt-kid-now');
+const ttKidSoonBtn = document.getElementById('btn-tt-kid-soon');
+const ttKidTimeInput = document.getElementById('tt-kid-time-input');
+const ttKidSummary = document.getElementById('tt-kid-summary');
+const ttKidAddBtn = document.getElementById('btn-tt-kid-add');
+const ttKidClearBtn = document.getElementById('btn-tt-kid-clear');
+const ttKidCount = document.getElementById('tt-kid-count');
+const ttKidBookedList = document.getElementById('tt-kid-booked-list');
 
 audio.onPAStateChange = (state) => {
   if (!paBanner) return;
@@ -1158,23 +1172,191 @@ function ttRenderVisualBuilder() {
   });
 
   ttUpdateWarnings();
+  ttRenderKidBookedList();
   if (ttEditorText) ttEditorText.value = ttDraftToJSON();
+}
+
+const TT_KID_TRAINS = [
+  { id: 'scotsman', emoji: '🚂', short: 'Flying Scotsman', defaultType: 'express' },
+  { id: 'king', emoji: '🚂', short: 'GWR King', defaultType: 'passenger' },
+  { id: 'class47', emoji: '🚆', short: 'Class 47', defaultType: 'passenger' },
+  { id: 'deltic', emoji: '🚆', short: 'Deltic Diesel', defaultType: 'express' },
+  { id: 'hst125', emoji: '🚄', short: 'InterCity 125', defaultType: 'express' }
+];
+const TT_KID_STATIONS = [
+  { id: 'oakworth_p1', short: 'Oakworth P1' },
+  { id: 'oakworth_p2', short: 'Oakworth P2' },
+  { id: 'oakworth_p3', short: 'Oakworth P3' },
+  { id: 'south_central', short: 'South Central' },
+  { id: 'north_parkway', short: 'North Parkway' },
+  { id: 'southgate', short: 'Southgate' }
+];
+const ttKidState = {
+  stock: 'scotsman',
+  from: 'oakworth_p1',
+  to: 'oakworth_p1',
+  loop: true,
+  when: 'now', // 'now' | 'soon' | 'custom'
+  customMins: 480
+};
+
+function ttKidComputeDepartMins() {
+  const base = timetable.active
+    ? Math.ceil(timetable.clockMinutes)
+    : (ttDraftServices.length ? Math.max(...ttDraftServices.map(s => s.arrive)) + 2 : 480);
+  if (ttKidState.when === 'now') {
+    const sameTrain = ttDraftServices.filter(s => s.stock === ttKidState.stock);
+    if (sameTrain.length) {
+      const lastEnd = Math.max(...sameTrain.map(s => s.arrive));
+      return Math.max(base, lastEnd + 2);
+    }
+    return timetable.active ? Math.ceil(timetable.clockMinutes) + 1 : 480;
+  }
+  if (ttKidState.when === 'soon') {
+    const sameTrain = ttDraftServices.filter(s => s.stock === ttKidState.stock);
+    const minNext = sameTrain.length ? Math.max(...sameTrain.map(s => s.arrive)) + 2 : base;
+    return Math.max(minNext, (timetable.active ? Math.ceil(timetable.clockMinutes) : 480) + 2);
+  }
+  return ttKidState.customMins;
+}
+
+function ttRenderKidBookedList() {
+  if (ttKidCount) ttKidCount.textContent = String(ttDraftServices.length);
+  if (!ttKidBookedList) return;
+  ttKidBookedList.textContent = '';
+  if (!ttDraftServices.length) {
+    const empty = document.createElement('span');
+    empty.className = 'consist-note';
+    empty.textContent = 'No trains booked yet — pick one above and click Send a Train!';
+    ttKidBookedList.appendChild(empty);
+    return;
+  }
+  ttDraftServices.forEach((svc, idx) => {
+    const chip = document.createElement('span');
+    chip.className = 'tt-kid-chip';
+    const tr = TT_KID_TRAINS.find(t => t.id === svc.stock);
+    const stFrom = TT_KID_STATIONS.find(s => s.id === svc.from);
+    const stTo = TT_KID_STATIONS.find(s => s.id === svc.to);
+    const routeTxt = svc.from === svc.to
+      ? `${stFrom ? stFrom.short : svc.from} Loop`
+      : `${stFrom ? stFrom.short : svc.from} → ${stTo ? stTo.short : svc.to}`;
+    const txt = document.createElement('span');
+    txt.textContent = `${tr ? tr.emoji : '🚂'} ${tr ? tr.short : svc.stock} • ${routeTxt} @ ${ttMinsToTime(svc.depart)}`;
+    chip.appendChild(txt);
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.textContent = '✕';
+    rm.title = 'Remove trip';
+    rm.addEventListener('click', () => {
+      ttDraftServices.splice(idx, 1);
+      ttRenderVisualBuilder();
+    });
+    chip.appendChild(rm);
+    ttKidBookedList.appendChild(chip);
+  });
+}
+
+function ttRenderKidWizard() {
+  if (ttKidTrains) {
+    ttKidTrains.textContent = '';
+    for (const t of TT_KID_TRAINS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tt-kid-train-btn' + (ttKidState.stock === t.id ? ' active' : '');
+      const em = document.createElement('span');
+      em.className = 'tt-kid-emoji';
+      em.textContent = t.emoji;
+      const nm = document.createElement('span');
+      nm.textContent = t.short;
+      btn.appendChild(em);
+      btn.appendChild(nm);
+      btn.addEventListener('click', () => {
+        ttKidState.stock = t.id;
+        // Smart-chain from this train's last destination if it already has a trip
+        const prev = ttDraftServices.filter(s => s.stock === t.id);
+        if (prev.length) {
+          const last = prev[prev.length - 1];
+          ttKidState.from = last.to;
+          if (ttKidState.loop) ttKidState.to = last.to;
+        }
+        ttRenderKidWizard();
+      });
+      ttKidTrains.appendChild(btn);
+    }
+  }
+
+  if (ttKidFrom) {
+    ttKidFrom.textContent = '';
+    for (const st of TT_KID_STATIONS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tt-kid-pill' + (ttKidState.from === st.id ? ' active' : '');
+      b.textContent = st.short;
+      b.addEventListener('click', () => {
+        ttKidState.from = st.id;
+        if (ttKidState.loop) ttKidState.to = st.id;
+        ttRenderKidWizard();
+      });
+      ttKidFrom.appendChild(b);
+    }
+  }
+
+  if (ttKidLoopBtn) ttKidLoopBtn.classList.toggle('active', ttKidState.loop);
+
+  if (ttKidTo) {
+    ttKidTo.textContent = '';
+    for (const st of TT_KID_STATIONS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      const activeTo = ttKidState.loop ? ttKidState.from : ttKidState.to;
+      b.className = 'tt-kid-pill' + (activeTo === st.id ? ' active' : '');
+      b.textContent = st.short;
+      b.addEventListener('click', () => {
+        ttKidState.to = st.id;
+        ttKidState.loop = (st.id === ttKidState.from);
+        ttRenderKidWizard();
+      });
+      ttKidTo.appendChild(b);
+    }
+  }
+
+  if (ttKidNowBtn) ttKidNowBtn.classList.toggle('active', ttKidState.when === 'now');
+  if (ttKidSoonBtn) ttKidSoonBtn.classList.toggle('active', ttKidState.when === 'soon');
+  const dep = ttKidComputeDepartMins();
+  if (ttKidTimeInput && ttKidState.when !== 'custom') {
+    ttKidTimeInput.value = ttMinsToTime(dep);
+  }
+
+  if (ttKidSummary) {
+    const tr = TT_KID_TRAINS.find(t => t.id === ttKidState.stock);
+    const stFrom = TT_KID_STATIONS.find(s => s.id === ttKidState.from);
+    const stTo = TT_KID_STATIONS.find(s => s.id === (ttKidState.loop ? ttKidState.from : ttKidState.to));
+    const destText = (ttKidState.loop || ttKidState.from === ttKidState.to)
+      ? `do a full loop back to ${stFrom ? stFrom.short : ttKidState.from}`
+      : `travel to ${stTo ? stTo.short : ttKidState.to}`;
+    ttKidSummary.textContent = `${tr ? tr.emoji : '🚂'} ${tr ? tr.short : ttKidState.stock} will leave ${stFrom ? stFrom.short : ttKidState.from} at ${ttMinsToTime(dep)} and ${destText}!`;
+  }
+  ttRenderKidBookedList();
 }
 
 function ttSetMode(mode) {
   if (mode === 'json' && ttEditorMode !== 'json') {
     if (ttEditorText) ttEditorText.value = ttDraftToJSON();
-  } else if (mode === 'visual' && ttEditorMode !== 'visual') {
+  } else if (mode !== 'json' && ttEditorMode === 'json') {
     if (ttEditorText && !ttLoadFromJSONString(ttEditorText.value)) {
-      if (ttEditorStatus) ttEditorStatus.textContent = 'Fix JSON syntax before switching back to Visual Builder';
+      if (ttEditorStatus) ttEditorStatus.textContent = 'Fix JSON syntax before switching back';
       return;
     }
     ttRenderVisualBuilder();
   }
   ttEditorMode = mode;
   if (ttVisualPane) ttVisualPane.classList.toggle('hidden', mode !== 'visual');
+  if (ttKidPane) ttKidPane.classList.toggle('hidden', mode !== 'kid');
   if (ttJsonPane) ttJsonPane.classList.toggle('hidden', mode !== 'json');
-  if (ttModeToggleBtn) ttModeToggleBtn.textContent = mode === 'visual' ? 'Raw JSON' : 'Visual Builder';
+  if (ttKidModeBtn) ttKidModeBtn.classList.toggle('active', mode === 'kid');
+  if (ttModeToggleBtn) ttModeToggleBtn.textContent = mode === 'json' ? 'Visual Builder' : 'Raw JSON';
+  if (mode === 'kid') ttRenderKidWizard();
+  if (mode === 'visual') ttRenderVisualBuilder();
 }
 
 function ttLoadTemplate(name, services, statusMsg) {
@@ -1189,6 +1371,7 @@ function ttLoadTemplate(name, services, statusMsg) {
     arrive: s.arrive
   }));
   ttRenderVisualBuilder();
+  if (ttEditorMode === 'kid') ttRenderKidWizard();
   if (ttEditorStatus) ttEditorStatus.textContent = statusMsg;
 }
 
@@ -1198,9 +1381,72 @@ if (ttEditorName) {
     if (ttEditorText) ttEditorText.value = ttDraftToJSON();
   });
 }
+if (ttKidModeBtn) {
+  ttKidModeBtn.addEventListener('click', () => {
+    ttSetMode(ttEditorMode === 'kid' ? 'visual' : 'kid');
+  });
+}
 if (ttModeToggleBtn) {
   ttModeToggleBtn.addEventListener('click', () => {
-    ttSetMode(ttEditorMode === 'visual' ? 'json' : 'visual');
+    ttSetMode(ttEditorMode === 'json' ? 'visual' : 'json');
+  });
+}
+if (ttKidLoopBtn) {
+  ttKidLoopBtn.addEventListener('click', () => {
+    ttKidState.loop = true;
+    ttKidState.to = ttKidState.from;
+    ttRenderKidWizard();
+  });
+}
+if (ttKidNowBtn) {
+  ttKidNowBtn.addEventListener('click', () => {
+    ttKidState.when = 'now';
+    ttRenderKidWizard();
+  });
+}
+if (ttKidSoonBtn) {
+  ttKidSoonBtn.addEventListener('click', () => {
+    ttKidState.when = 'soon';
+    ttRenderKidWizard();
+  });
+}
+if (ttKidTimeInput) {
+  ttKidTimeInput.addEventListener('change', () => {
+    ttKidState.when = 'custom';
+    ttKidState.customMins = ttTimeToMins(ttKidTimeInput.value, 480);
+    ttRenderKidWizard();
+  });
+}
+if (ttKidAddBtn) {
+  ttKidAddBtn.addEventListener('click', () => {
+    const tr = TT_KID_TRAINS.find(t => t.id === ttKidState.stock);
+    const type = tr ? tr.defaultType : 'passenger';
+    const from = ttKidState.from;
+    const to = ttKidState.loop ? from : ttKidState.to;
+    const depart = ttKidComputeDepartMins();
+    const arrive = depart + ttEstimateDuration(from, to, type);
+    ttDraftServices.push({
+      id: ttMakeHeadcode(ttDraftServices.length, type),
+      stock: ttKidState.stock,
+      type,
+      from,
+      to,
+      depart,
+      arrive
+    });
+    if (ttEditorStatus) {
+      ttEditorStatus.textContent = `Added ${tr ? tr.short : ttKidState.stock} at ${ttMinsToTime(depart)} — press Apply Timetable when ready!`;
+    }
+    ttRenderVisualBuilder();
+    ttRenderKidWizard();
+  });
+}
+if (ttKidClearBtn) {
+  ttKidClearBtn.addEventListener('click', () => {
+    ttDraftServices = [];
+    ttRenderVisualBuilder();
+    ttRenderKidWizard();
+    if (ttEditorStatus) ttEditorStatus.textContent = 'Cleared list — pick a train above to start fresh!';
   });
 }
 if (ttAddTripBtn) {
@@ -1229,8 +1475,7 @@ if (ttEditBtn && ttEditorModal) {
   ttEditBtn.addEventListener('click', () => {
     const json = timetable.exportJSON();
     ttLoadFromJSONString(json);
-    ttSetMode('visual');
-    ttRenderVisualBuilder();
+    ttSetMode(ttEditorMode === 'kid' ? 'kid' : 'visual');
     if (ttEditorStatus) ttEditorStatus.textContent = 'Edit trips below, then press Apply Timetable';
     ttEditorModal.classList.remove('hidden');
   });
@@ -1243,7 +1488,7 @@ if (ttCloseEditorBtn && ttEditorModal) {
 }
 if (ttApplyBtn) {
   ttApplyBtn.addEventListener('click', () => {
-    const json = ttEditorMode === 'visual' ? ttDraftToJSON() : (ttEditorText ? ttEditorText.value : '');
+    const json = ttEditorMode === 'json' ? (ttEditorText ? ttEditorText.value : '') : ttDraftToJSON();
     const res = timetable.importJSON(json);
     if (ttEditorStatus) ttEditorStatus.textContent = res.message;
     if (res.ok) {
@@ -1255,7 +1500,7 @@ if (ttApplyBtn) {
 }
 if (ttExportBtn) {
   ttExportBtn.addEventListener('click', () => {
-    const json = ttEditorMode === 'visual' ? ttDraftToJSON() : timetable.exportJSON();
+    const json = ttEditorMode === 'json' ? timetable.exportJSON() : ttDraftToJSON();
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

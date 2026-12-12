@@ -419,6 +419,7 @@
       <div class="modal-header">
         <h2>Timetable Builder</h2>
         <div class="tt-header-controls">
+          <button id="btn-tt-kid-mode" class="route-btn tt-kid-toggle" type="button">Kid Mode</button>
           <button id="btn-tt-mode-toggle" class="route-btn" type="button">Raw JSON</button>
           <button id="btn-close-tt-editor" class="icon-btn" type="button">✕</button>
         </div>
@@ -445,6 +446,51 @@
           <button id="btn-tt-add-trip" class="route-btn tt-add-btn" type="button">+ Add Train Trip</button>
         </div>
         <div id="tt-editor-warnings" class="tt-editor-warnings hidden"></div>
+      </div>
+
+      <div id="tt-kid-pane" class="hidden">
+        <div class="tt-kid-scroll">
+          <div class="tt-kid-step">
+            <div class="tt-kid-step-title"><span>1</span> Pick a Train!</div>
+            <div id="tt-kid-trains" class="tt-kid-grid"></div>
+          </div>
+          <div class="tt-kid-step">
+            <div class="tt-kid-step-title"><span>2</span> Where should it go?</div>
+            <div class="tt-kid-route-row">
+              <div class="tt-kid-col">
+                <span class="tt-kid-sub">Start at:</span>
+                <div id="tt-kid-from" class="tt-kid-pills"></div>
+              </div>
+              <div class="tt-kid-col">
+                <div class="tt-kid-to-head">
+                  <span class="tt-kid-sub">Finish at:</span>
+                  <button id="btn-tt-kid-loop" class="route-btn tt-kid-loop-btn active" type="button">Do a Loop!</button>
+                </div>
+                <div id="tt-kid-to" class="tt-kid-pills"></div>
+              </div>
+            </div>
+          </div>
+          <div class="tt-kid-step">
+            <div class="tt-kid-step-title"><span>3</span> When should it leave?</div>
+            <div class="tt-kid-time-row">
+              <button id="btn-tt-kid-now" class="route-btn tt-kid-time-btn active" type="button">Right Now</button>
+              <button id="btn-tt-kid-soon" class="route-btn tt-kid-time-btn" type="button">In 2 Mins</button>
+              <label class="tt-kid-custom-time">
+                <span>Pick Time:</span>
+                <input id="tt-kid-time-input" type="time" value="08:00" />
+              </label>
+            </div>
+          </div>
+          <div id="tt-kid-summary" class="tt-kid-summary"></div>
+          <div class="tt-kid-cta-row">
+            <button id="btn-tt-kid-add" class="route-btn tt-kid-add-btn" type="button">Send a Train! (+ Add to Timetable)</button>
+            <button id="btn-tt-kid-clear" class="route-btn" type="button">Clear List</button>
+          </div>
+          <div class="tt-kid-booked-wrap">
+            <div class="tt-kid-booked-title">Trains Booked So Far (<span id="tt-kid-count">0</span>):</div>
+            <div id="tt-kid-booked-list" class="tt-kid-booked-list"></div>
+          </div>
+        </div>
       </div>
 
       <div id="tt-json-pane" class="hidden">

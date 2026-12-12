@@ -1754,6 +1754,257 @@ kbd {
   }
 }
 
+.tt-kid-toggle.active {
+  background: #3d6328 !important;
+  border-color: #79bd4f !important;
+  color: #f3ffe8 !important;
+  font-weight: 700;
+}
+
+.tt-kid-scroll {
+  max-height: min(52vh, 420px);
+  overflow-y: auto;
+  padding: 6px 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tt-kid-step {
+  background: #111814;
+  border: 1px solid #2b3a32;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.tt-kid-step-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f5c352;
+  margin-bottom: 7px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.tt-kid-step-title span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #f5c352;
+  color: #131814;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.tt-kid-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(122px, 1fr));
+  gap: 6px;
+}
+
+.tt-kid-train-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 6px;
+  background: #17201b;
+  color: #dcebe2;
+  border: 2px solid #2d3e35;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.tt-kid-train-btn .tt-kid-emoji {
+  font-size: 20px;
+  line-height: 1.1;
+}
+
+.tt-kid-train-btn.active {
+  background: #1e3b2c;
+  border-color: #63c78c;
+  color: #ffffff;
+  box-shadow: 0 0 0 1px rgba(99, 199, 140, 0.35);
+}
+
+.tt-kid-route-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+@media (max-width: 600px) {
+  .tt-kid-route-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tt-kid-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.tt-kid-to-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.tt-kid-sub {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #9bb0a4;
+  font-weight: 700;
+}
+
+.tt-kid-loop-btn {
+  padding: 2px 8px !important;
+  font-size: 10px !important;
+}
+
+.tt-kid-loop-btn.active {
+  background: #28563c !important;
+  border-color: #5ec288 !important;
+  color: #ffffff !important;
+}
+
+.tt-kid-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.tt-kid-pill {
+  padding: 5px 8px;
+  font-size: 10.5px;
+  background: #17201b;
+  color: #d6e4dc;
+  border: 1px solid #32443a;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.tt-kid-pill.active {
+  background: #234768;
+  border-color: #6bb2f0;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.tt-kid-time-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tt-kid-time-btn {
+  padding: 6px 12px !important;
+  font-size: 11px !important;
+}
+
+.tt-kid-time-btn.active {
+  background: #234768 !important;
+  border-color: #6bb2f0 !important;
+  color: #ffffff !important;
+  font-weight: 700;
+}
+
+.tt-kid-custom-time {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #cfe6d8;
+}
+
+.tt-kid-custom-time input[type="time"] {
+  background: #0a0e0c;
+  color: #f5c352;
+  border: 1px solid #35453c;
+  border-radius: 4px;
+  padding: 4px 6px;
+  font-size: 11px;
+}
+
+.tt-kid-summary {
+  background: #17251d;
+  border: 1px solid #3c694e;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 11.5px;
+  color: #dff7e8;
+  font-weight: 600;
+}
+
+.tt-kid-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tt-kid-add-btn {
+  flex: 1 1 220px;
+  background: #26603e !important;
+  border-color: #53b87d !important;
+  color: #ffffff !important;
+  font-size: 12px !important;
+  font-weight: 700;
+  padding: 8px 14px !important;
+}
+
+.tt-kid-booked-wrap {
+  background: #0d120f;
+  border: 1px solid #26332c;
+  border-radius: 6px;
+  padding: 6px 9px;
+}
+
+.tt-kid-booked-title {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #9ba89f;
+  margin-bottom: 4px;
+}
+
+.tt-kid-booked-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.tt-kid-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #17201b;
+  border: 1px solid #32443a;
+  border-radius: 12px;
+  padding: 3px 8px;
+  font-size: 10.5px;
+  color: #dcebe2;
+}
+
+.tt-kid-chip button {
+  background: none;
+  border: none;
+  color: #e07b7b;
+  cursor: pointer;
+  font-size: 11px;
+  padding: 0 2px;
+}
+
 #tt-editor-text {
   width: 100%;
   box-sizing: border-box;
