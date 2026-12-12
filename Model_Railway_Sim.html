@@ -4448,16 +4448,9 @@ class RailwayAudio {
       this.ctx.resume().catch(() => {});
     }
     this._pickPAVoice();
-    if (typeof window !== 'undefined' && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function') {
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
       try {
         window.speechSynthesis.resume();
-        if (!window.speechSynthesis.speaking && !window.speechSynthesis.pending) {
-          const primer = new window.SpeechSynthesisUtterance(' ');
-          primer.volume = 0;
-          primer.rate = 2;
-          this._primerUtterance = primer;
-          window.speechSynthesis.speak(primer);
-        }
       } catch (_) {}
     }
   }
@@ -4520,11 +4513,13 @@ class RailwayAudio {
       else if (lang === 'en-au' || lang === 'en-ie' || lang === 'en-nz') score += 50;
       else if (lang.startsWith('en')) score += 20;
 
-      if (/google uk english|libby|sonia|ryan|serena|martha|daniel|kate|arthur|oliver|hazel|george|british|\buk\b/i.test(name)) {
-        score += 40;
+      if (/chrome os uk|libby|sonia|ryan|serena|martha|daniel|kate|arthur|oliver|hazel|george|british|\buk\b/i.test(name)) {
+        score += 35;
       }
-      if (/espeak/i.test(name)) score -= 30;
-      if (v.localService && lang.startsWith('en')) score += 5;
+      if (/google uk english/i.test(name)) score += 20;
+      if (/espeak/i.test(name)) score -= 40;
+      // Prefer local OS voices (e.g. Chrome OS UK English) over cloud voices that can stall
+      if (v.localService && lang.startsWith('en')) score += 50;
 
       if (score > bestScore) {
         bestScore = score;
@@ -4817,41 +4812,54 @@ class RailwayAudio {
         finish();
         return;
       }
-      try {
-        const utt = new window.SpeechSynthesisUtterance(item.spokenText);
-        utt.lang = 'en-GB';
-        const voice = this.paVoice || this._pickPAVoice();
-        if (voice) utt.voice = voice;
-        utt.rate = item.rate || 0.94;
-        utt.pitch = 1.0;
-        utt.volume = 0.92;
-        utt.onend = () => {
-          if (Date.now() - shownAt < 1400) finishWithMinDisplay();
-          else finish();
-        };
-        utt.onerror = finishWithMinDisplay;
-        // Retain reference so Chromium GC cannot drop the utterance mid-speech.
-        this._activeUtterance = utt;
-
-        const speakNow = () => {
-          if (finished || token !== this.paToken || !this.paEnabled) return;
-          try {
-            window.speechSynthesis.resume();
-            window.speechSynthesis.speak(utt);
-          } catch (_) {
-            finishWithMinDisplay();
+      const speakAttempt = (useVoice) => {
+        if (finished || token !== this.paToken || !this.paEnabled) return;
+        try {
+          const utt = new window.SpeechSynthesisUtterance(item.spokenText);
+          utt.lang = 'en-GB';
+          if (useVoice) {
+            const voice = this.paVoice || this._pickPAVoice();
+            if (voice) utt.voice = voice;
           }
-        };
+          utt.rate = item.rate || 0.94;
+          utt.pitch = 1.0;
+          utt.volume = 0.92;
+          utt.onend = () => {
+            if (Date.now() - shownAt < 1400) finishWithMinDisplay();
+            else finish();
+          };
+          utt.onerror = () => {
+            if (useVoice) {
+              this.paVoice = null;
+              speakAttempt(false);
+            } else {
+              finishWithMinDisplay();
+            }
+          };
+          // Retain reference so Chromium GC cannot drop the utterance mid-speech.
+          this._activeUtterance = utt;
 
-        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
-          window.speechSynthesis.cancel();
-          setTimeout(speakNow, 50);
-        } else {
-          speakNow();
+          const speakNow = () => {
+            if (finished || token !== this.paToken || !this.paEnabled) return;
+            try {
+              window.speechSynthesis.resume();
+              window.speechSynthesis.speak(utt);
+            } catch (_) {
+              finishWithMinDisplay();
+            }
+          };
+
+          if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+            window.speechSynthesis.cancel();
+            setTimeout(speakNow, 50);
+          } else {
+            speakNow();
+          }
+        } catch (_) {
+          finishWithMinDisplay();
         }
-      } catch (_) {
-        finishWithMinDisplay();
-      }
+      };
+      speakAttempt(true);
     }, 480);
   }
 }
