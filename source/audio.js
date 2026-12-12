@@ -3,7 +3,7 @@
 export class RailwayAudio {
   constructor() {
     this.ctx = null;
-    this.enabled = false;
+    this.enabled = true;
     this.noiseBuffer = null;
     this.masterFilter = null;
     this.dieselOsc = null;
@@ -974,7 +974,7 @@ export class RailwayAudio {
       window.speechSynthesis &&
       typeof window.SpeechSynthesisUtterance === 'function';
 
-    if (!hasSpeech || this.muted) {
+    if (!hasSpeech) {
       this.paSafetyTimer = setTimeout(finish, 4200);
       return;
     }

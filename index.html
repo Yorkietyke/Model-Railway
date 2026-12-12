@@ -2586,8 +2586,8 @@ body.cinema-mode .cinema-exit-btn {
           <span class="dot-indicator"></span>
           <span id="lighting-label">Daylight</span>
         </button>
-        <button id="btn-audio" class="pill-btn" title="Toggle Engine, Crossing & Tunnel Audio (M)">
-          <span id="audio-label">Audio: Off</span>
+        <button id="btn-audio" class="pill-btn active" title="Toggle Engine, Crossing & Tunnel Audio (M)">
+          <span id="audio-label">Audio: On</span>
         </button>
         <button id="btn-atp" class="pill-btn" title="Toggle Automatic Train Protection (Stop at Red Signals)">ATP: Off</button>
         <button id="btn-interlock" class="pill-btn" title="Signal Box Interlocking (Lock Points Under Trains)">Interlock: Off</button>
@@ -3822,7 +3822,7 @@ class TrackNetwork {
 class RailwayAudio {
   constructor() {
     this.ctx = null;
-    this.enabled = false;
+    this.enabled = true;
     this.noiseBuffer = null;
     this.masterFilter = null;
     this.dieselOsc = null;
@@ -4793,7 +4793,7 @@ class RailwayAudio {
       window.speechSynthesis &&
       typeof window.SpeechSynthesisUtterance === 'function';
 
-    if (!hasSpeech || this.muted) {
+    if (!hasSpeech) {
       this.paSafetyTimer = setTimeout(finish, 4200);
       return;
     }
@@ -6878,8 +6878,8 @@ class TimetableManager {
     const length = est ? est.length : 2600;
     const speed = Math.max(40, maxSpeed * 0.62);
     const realSeconds = length / speed;
-    const simMinutes = realSeconds * CLOCK_RATE * 1.18;
-    return Math.max(3, Math.round(simMinutes * 2) / 2);
+    const simMinutes = realSeconds * CLOCK_RATE * 1.32 + 1.0;
+    return Math.max(4, Math.round(simMinutes * 2) / 2);
   }
 
   start() {
@@ -12791,9 +12791,22 @@ if (qualityBtn) {
   });
 }
 
-// Audio Toggle
+// Audio Toggle (enabled by default; unlocks Web Audio on first user gesture)
 const audioBtn = document.getElementById('btn-audio');
 const audioLabel = document.getElementById('audio-label');
+const unlockAudioOnGesture = () => {
+  if (audio.enabled) {
+    audio.init();
+    if (audio.ctx && (audio.ctx.state === 'suspended' || audio.ctx.state === 'interrupted')) {
+      audio.ctx.resume().catch(() => {});
+    }
+  }
+  window.removeEventListener('pointerdown', unlockAudioOnGesture);
+  window.removeEventListener('keydown', unlockAudioOnGesture);
+};
+window.addEventListener('pointerdown', unlockAudioOnGesture, { once: true });
+window.addEventListener('keydown', unlockAudioOnGesture, { once: true });
+
 audioBtn.addEventListener('click', () => {
   const on = audio.toggle();
   audioLabel.textContent = on ? 'Audio: On' : 'Audio: Off';

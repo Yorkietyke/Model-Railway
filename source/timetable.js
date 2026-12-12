@@ -210,8 +210,8 @@ export class TimetableManager {
     const length = est ? est.length : 2600;
     const speed = Math.max(40, maxSpeed * 0.62);
     const realSeconds = length / speed;
-    const simMinutes = realSeconds * CLOCK_RATE * 1.18;
-    return Math.max(3, Math.round(simMinutes * 2) / 2);
+    const simMinutes = realSeconds * CLOCK_RATE * 1.32 + 1.0;
+    return Math.max(4, Math.round(simMinutes * 2) / 2);
   }
 
   start() {

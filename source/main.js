@@ -462,9 +462,22 @@ if (qualityBtn) {
   });
 }
 
-// Audio Toggle
+// Audio Toggle (enabled by default; unlocks Web Audio on first user gesture)
 const audioBtn = document.getElementById('btn-audio');
 const audioLabel = document.getElementById('audio-label');
+const unlockAudioOnGesture = () => {
+  if (audio.enabled) {
+    audio.init();
+    if (audio.ctx && (audio.ctx.state === 'suspended' || audio.ctx.state === 'interrupted')) {
+      audio.ctx.resume().catch(() => {});
+    }
+  }
+  window.removeEventListener('pointerdown', unlockAudioOnGesture);
+  window.removeEventListener('keydown', unlockAudioOnGesture);
+};
+window.addEventListener('pointerdown', unlockAudioOnGesture, { once: true });
+window.addEventListener('keydown', unlockAudioOnGesture, { once: true });
+
 audioBtn.addEventListener('click', () => {
   const on = audio.toggle();
   audioLabel.textContent = on ? 'Audio: On' : 'Audio: Off';
