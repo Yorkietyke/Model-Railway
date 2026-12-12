@@ -629,6 +629,18 @@ export class RailwayAudio {
       this.ctx.resume().catch(() => {});
     }
     this._pickPAVoice();
+    if (typeof window !== 'undefined' && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function') {
+      try {
+        window.speechSynthesis.resume();
+        if (!window.speechSynthesis.speaking && !window.speechSynthesis.pending) {
+          const primer = new window.SpeechSynthesisUtterance(' ');
+          primer.volume = 0;
+          primer.rate = 2;
+          this._primerUtterance = primer;
+          window.speechSynthesis.speak(primer);
+        }
+      } catch (_) {}
+    }
   }
 
   setPAEnabled(enabled) {
@@ -923,6 +935,7 @@ export class RailwayAudio {
     const finish = () => {
       if (finished || token !== this.paToken) return;
       finished = true;
+      this._activeUtterance = null;
       if (this.paChimeTimer) {
         clearTimeout(this.paChimeTimer);
         this.paChimeTimer = null;
@@ -966,7 +979,7 @@ export class RailwayAudio {
       window.speechSynthesis &&
       typeof window.SpeechSynthesisUtterance === 'function';
 
-    if (!hasSpeech) {
+    if (!hasSpeech || this.muted) {
       this.paSafetyTimer = setTimeout(finish, 4200);
       return;
     }
@@ -998,7 +1011,25 @@ export class RailwayAudio {
           else finish();
         };
         utt.onerror = finishWithMinDisplay;
-        window.speechSynthesis.speak(utt);
+        // Retain reference so Chromium GC cannot drop the utterance mid-speech.
+        this._activeUtterance = utt;
+
+        const speakNow = () => {
+          if (finished || token !== this.paToken || !this.paEnabled) return;
+          try {
+            window.speechSynthesis.resume();
+            window.speechSynthesis.speak(utt);
+          } catch (_) {
+            finishWithMinDisplay();
+          }
+        };
+
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+          setTimeout(speakNow, 50);
+        } else {
+          speakNow();
+        }
       } catch (_) {
         finishWithMinDisplay();
       }
