@@ -47,6 +47,9 @@ export class RailwayRenderer3D {
     this.particleMeshes = [];
     this.duskLights = [];
     this.cottageWindows = [];
+    this.cottageHearthWindows = [];
+    this.roomLampOn = true;
+    this.roomLampHitMesh = null;
     this.trainLights = [];
     this.treeFoliage = [];
     this.crossingGates = [];
@@ -86,6 +89,16 @@ export class RailwayRenderer3D {
     this._buildTracksAndStructures();
     this._buildScenery();
     this._buildInteractiveMarkers();
+  }
+
+  toggleRoomLamp() {
+    this.roomLampOn = !this.roomLampOn;
+    if (this.roomLampHitMesh) {
+      this.roomLampHitMesh.userData.label = this.roomLampOn
+        ? 'Living Room Floor Lamp (Click to Switch OFF)'
+        : 'Living Room Floor Lamp (Click to Switch ON)';
+    }
+    return this.roomLampOn;
   }
 
   _initThree() {
@@ -781,11 +794,14 @@ export class RailwayRenderer3D {
     this.scene.add(room_buildArmchair(100, -14, -Math.PI * 0.55, 0xb55945, rAssets)); // Terracotta Armchair (East)
     this.scene.add(room_buildBookcase(-117.5, -34, rAssets));
 
-    // Standard Floor Lamp (South-East corner: glows in Dusk / Night / Snow modes)
+    // Standard Floor Lamp (South-East corner: glows in Dusk / Night / Snow modes; click to toggle)
     const lamp = room_buildFloorLamp(98, 48, rAssets);
     this.scene.add(lamp.group);
     this.roomLampShadeMat = lamp.shadeMat;
     this.roomLampLight = lamp.light;
+    lamp.hitMesh.userData = { type: 'room_lamp', id: 'floor_lamp', label: 'Living Room Floor Lamp (Click to Switch OFF)' };
+    this.roomLampHitMesh = lamp.hitMesh;
+    this.interactiveMeshes.push(lamp.hitMesh);
 
     // Tall Monstera (North-West corner) & Parlour Palm (North-East corner)
     this.scene.add(room_buildMonsteraPlant(-100, -68, 1.0, rAssets));
@@ -1579,9 +1595,13 @@ export class RailwayRenderer3D {
         this.scene.add(pot);
       }
 
-      // Ground & Upper-Floor Framed Paned Windows (glow warmly at dusk)
+      // Ground & Upper-Floor Framed Paned Windows (flicker warmly like hearth firelight at dusk/night/snow)
       const winMat = new THREE.MeshBasicMaterial({ color: 0x262c34 });
-      this.cottageWindows.push(winMat);
+      this.cottageHearthWindows.push({
+        mat: winMat,
+        phase: c.x * 0.73 + c.z * 1.19,
+        speed: 3.1 + (Math.abs(Math.round(c.x * 13 + c.z * 7)) % 10) * 0.14
+      });
       const winXs = [-c.w * 0.27, c.w * 0.27];
       const winYs = [c.h * 0.34 + 0.12, c.h * 0.74 + 0.12];
       for (const wx of winXs) {
@@ -2632,10 +2652,32 @@ export class RailwayRenderer3D {
     if (this.rimLight) this.rimLight.intensity += (pr.rim - this.rimLight.intensity) * blend;
     this.renderer.toneMappingExposure += (pr.exp - this.renderer.toneMappingExposure) * blend;
     if (this.windowGlassMat) this.windowGlassMat.color.setHex(pr.win);
-    if (this.roomLampLight) this.roomLampLight.intensity = pr.lamp;
-    if (this.roomLampShadeMat) this.roomLampShadeMat.color.setHex((isNightish || isSnow) ? 0xffe4a8 : 0xf5ebd6);
+    if (this.roomLampLight) {
+      const lampTarget = this.roomLampOn ? ((isNightish || isSnow) ? pr.lamp : Math.max(0.75, pr.lamp)) : 0;
+      this.roomLampLight.intensity += (lampTarget - this.roomLampLight.intensity) * Math.min(1, dt * 10);
+    }
+    if (this.roomLampShadeMat) {
+      this.roomLampShadeMat.color.setHex(
+        this.roomLampOn ? ((isNightish || isSnow) ? 0xffe6a6 : 0xfff0c8) : 0x8e8679
+      );
+    }
     for (const l of this.duskLights) l.intensity = pr.dusk;
     for (const m of this.cottageWindows) m.color.setHex((isNightish || isSnow) ? 0xffd166 : 0x262c34);
+    for (const h of this.cottageHearthWindows) {
+      if (isNightish || isSnow) {
+        const t = this.animTime * h.speed + h.phase;
+        const flicker = Math.max(0, Math.min(1,
+          0.5 + 0.28 * Math.sin(t) + 0.15 * Math.sin(t * 2.37 + 1.1) + 0.07 * Math.sin(t * 5.13 + 2.4)
+        ));
+        h.mat.color.setRGB(
+          0.94 + 0.06 * flicker,
+          0.54 + 0.29 * flicker,
+          0.15 + 0.23 * flicker
+        );
+      } else {
+        h.mat.color.setHex(0x262c34);
+      }
+    }
     for (const tl of this.trainLights) {
       if (tl.type === 'coach') tl.mat.color.setHex((isNightish || isSnow) ? 0xffd978 : 0x262e38);
       else tl.mat.color.setHex((isNightish || isSnow) ? 0xfff8dc : 0xffe8a6);

@@ -2035,6 +2035,10 @@ function handleCanvasTap(clientX, clientY, { isTouch = false } = {}) {
       const pos = network.rotateTurntable();
       audio.playPointSnap();
       showToast(`Turntable → ${pos.label}`);
+    } else if (hit.type === 'room_lamp') {
+      const isOn = renderer.toggleRoomLamp();
+      audio.playLampSwitch(isOn);
+      showToast(`Living Room Floor Lamp: ${isOn ? 'ON' : 'OFF'}`);
     } else if (hit.type === 'refill') {
       const tr = getSelectedTrain();
       if (hit.kind === 'coal') {

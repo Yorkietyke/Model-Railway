@@ -29,6 +29,7 @@ export class RailwayAudio {
     // rail joints, diesel hum). Weather ambience has its own gain.
     this.effectsVolume = 2.5;
     this.birdTimer = 2.0;
+    this.churchBellTimer = 4.5;
     this.spatial = { trainGain: 1, trainPan: 0, crossingGain: 1, crossingPan: 0 };
 
     // Timetable Station Public Address (PA) announcer state
@@ -204,6 +205,80 @@ export class RailwayAudio {
     }
   }
 
+  playLampSwitch(isOn = true) {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const dest = this._fxDest();
+
+    // Subtle crisp pull-chain click (short dual-transient tap)
+    const freqs = isOn ? [1850, 2400] : [1350, 980];
+    freqs.forEach((f, idx) => {
+      const t0 = now + idx * 0.016;
+      const osc = this.ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, t0);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.52, t0 + 0.025);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.0004, t0);
+      gain.gain.linearRampToValueAtTime(idx === 0 ? 0.04 : 0.026, t0 + 0.003);
+      gain.gain.exponentialRampToValueAtTime(0.0004, t0 + 0.032);
+      osc.connect(gain);
+      gain.connect(dest);
+      osc.start(t0);
+      osc.stop(t0 + 0.036);
+    });
+  }
+
+  playChurchBellPeal() {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const dest = this._fxDest();
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1450, now);
+    filter.Q.setValueAtTime(0.7, now);
+
+    if (this.ctx.createStereoPanner) {
+      const panner = this.ctx.createStereoPanner();
+      panner.pan.setValueAtTime(0.38, now);
+      filter.connect(panner);
+      panner.connect(dest);
+    } else {
+      filter.connect(dest);
+    }
+
+    // Two gentle descending British village change-ringing cadences
+    const patterns = [
+      [659.25, 587.33, 523.25, 493.88, 392.0],
+      [659.25, 523.25, 587.33, 493.88, 392.0]
+    ];
+    const notes = patterns[Math.floor(Math.random() * patterns.length)];
+    const partials = [
+      { mult: 1.0, weight: 1.0, decay: 2.1 },   // prime
+      { mult: 2.0, weight: 0.45, decay: 1.45 }, // nominal
+      { mult: 2.4, weight: 0.22, decay: 1.15 }  // minor-third tierce
+    ];
+
+    notes.forEach((freq, i) => {
+      const t0 = now + i * 0.58;
+      for (const p of partials) {
+        const osc = this.ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq * p.mult, t0);
+        const gain = this.ctx.createGain();
+        const peak = 0.026 * p.weight;
+        gain.gain.setValueAtTime(0.0002, t0);
+        gain.gain.linearRampToValueAtTime(peak, t0 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0002, t0 + p.decay);
+        osc.connect(gain);
+        gain.connect(filter);
+        osc.start(t0);
+        osc.stop(t0 + p.decay + 0.05);
+      }
+    });
+  }
+
   toggle() {
     this.init();
     this.enabled = !this.enabled;
@@ -247,6 +322,11 @@ export class RailwayAudio {
           if (this.birdTimer <= 0) {
             this.birdTimer = 3.5 + Math.random() * 5;
             this.playBirdChirp();
+          }
+          this.churchBellTimer -= dt;
+          if (this.churchBellTimer <= 0) {
+            this.churchBellTimer = 15 + Math.random() * 11;
+            this.playChurchBellPeal();
           }
         }
       }

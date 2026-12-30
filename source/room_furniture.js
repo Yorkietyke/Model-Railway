@@ -812,9 +812,17 @@ export function room_buildFloorLamp(x, z, assets) {
   light.userData.rsDynamic = true;
   g.add(light);
 
+  const hitMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(8.8, 8.8, 59, 12),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+  );
+  hitMesh.position.y = 29.5;
+  hitMesh.userData.rsDynamic = true;
+  g.add(hitMesh);
+
   g.position.set(x, -28, z);
   rsCore_mergeStaticByMaterial(g);
-  return { group: g, shadeMat, light };
+  return { group: g, shadeMat, light, hitMesh };
 }
 
 export function room_buildMonsteraPlant(x, z, scale, assets) {
