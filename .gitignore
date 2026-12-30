@@ -1,0 +1,13 @@
+# Python build artefacts
+__pycache__/
+*.py[cod]
+
+# OS clutter
+.DS_Store
+Thumbs.db
+
+# Archives
+*.zip
+
+# Duplicate browser download
+Model_Railway_Sim (1).html
