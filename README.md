@@ -36,8 +36,8 @@ A browser-based 3D model railway simulator set on a 5-circuit OO-gauge club layo
 - **8 British locomotives:** *4472 Flying Scotsman*, *D3022 Class 08*, *47401 Class 47*, *4468 Mallard* (steep-nosed A4, 8-wheel tender, 52 coal blocks), *55009 Alycidon*, *6000 King George V*, *43002 InterCity 125*, and **6229 *Duchess of Hamilton*** (LMS Coronation Class in **Engine Shed Bay 1**, with her 2 *Coronation Scot* coaches on **Goods Yard Siding 4**).
 - **Working Royal Mail TPO & Mailbag Catcher:** Post Office Red **`coach_tpo`** (available in **Consist Builder** and loose on **Yard Siding 1**) with a deployable brass catch net that collects a mail pouch at the **Outer Mainline South** postal hut and sets it down at the receiving net further west (with clatter/thump audio, auto-reload, and **Mission 5: Royal Mail Express**).
 - **Animated Station Life & Guards:** 15 articulated passengers strolling platforms and stepping toward doors during dwells, plus 5 uniformed British Rail Station Guards waving green departure flags across all 4 stations.
-- **Full-diameter 88-unit turntable:** Comfortably accommodates full-length Pacifics + tenders with gentle pit-wall stops; drive out **`FWD`** (`Approach 0°`) or **`REV`** (`Approach 180°`).
-- **Timetable Builder & Kid Mode:** Visual trip cards with auto-calculated arrivals, 4 templates (**Default Day**, **Gentle Branch**, **Busy Express**, **Blank Slate**), 3-step big-button **Kid Mode**, **Raw JSON** import/export, and toggleable **Station PA (`A`)**.
+- **Full-diameter 88-unit turntable:** Smooth `60°` radial curve off `P15` into a straight approach lead onto the bridge, comfortably fitting full-length Pacifics + tenders with gentle pit-wall stops; drive out **`FWD`** (`Approach 0°`) or **`REV`** (`Approach 180°`).
+- **Timetable Builder & Kid Mode:** Visual trip cards with real-route auto-calculated arrivals, 5 templates (**Default Day**, **Gentle Branch**, **Busy Express**, **Grand Crossover**, **Blank Slate**), 3-step big-button **Kid Mode**, **Raw JSON** import/export, and **Station PA (`A`, ON by default)**.
 - **Realism & Performance:** Fine-scale spoked wheels, working rods/valve gear, billboard steam chuffs, whistle steam bursts, incline pitching on viaduct ramps, realistic trees, detailed room furnishings, and **Audio ON by default**.
 
 ## Rebuilding
@@ -76,7 +76,7 @@ Key highlights:
 
 ## Default timetable
 
-The default Saturday diagram runs **24 services** across the five circuits. It opens with a cross-circuit express swap — Flying Scotsman runs Oakworth P1 → South Central while the Deltic runs South Central → Oakworth P1 — then each works local laps on its new circuit. Use **Timetable → Editor** to pick **Default Day**, **Gentle Branch**, **Busy Express**, or **Blank Slate**, build trips visually, or toggle **Kid Mode**.
+The default Saturday diagram runs **24 services** across the five circuits. It opens with a cross-circuit express swap — Flying Scotsman runs Oakworth P1 → South Central while the Deltic runs South Central → Oakworth P1 — then each works local laps on its new circuit. Use **Timetable → Editor** to pick **Default Day**, **Gentle Branch**, **Busy Express**, **Grand Crossover** (16 services, 15 cross-line transitions across all 5 circuits & 6 stations), or **Blank Slate**, build trips visually with real-route timings, or toggle **Kid Mode**. Click **Stop** to return to manual driving (restoring off-stage trains) or press **`R`** (`Rerail / Reset`) to reset all trains to the default layout.
 
 ## Display & Installing as a Web App (PWA)
 

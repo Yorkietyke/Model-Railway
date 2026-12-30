@@ -232,8 +232,8 @@ BODY = """
     <li><b>Signal Box diagram (B):</b> click any turnout or signal, use one-click route presets, interlocking and spring-point trailing protection.</li>
     <li><b>Route-aware signals S1&ndash;S12:</b> AUTO / RED / GREEN modes, block and diverging-route detection, optional ATP braking.</li>
     <li><b>Signaller AI:</b> atomic whole-route reservation, platform claims, release-behind, priority and aging, alternative paths, Auto/Manual working.</li>
-    <li><b>Timetable Service Mode:</b> 24 booked Saturday services (P1 &harr; South Central swap), live status, Pause, 0.5&times;&ndash;4&times; speed, Restart/Stop, and toggleable <b>Station PA (A)</b>.</li>
-    <li><b>Timetable Builder, Kid Mode &amp; Debrief:</b> 0&ndash;100 score; visual cards, templates (<i>Default Day, Gentle Branch, Busy Express, Blank Slate</i>), <b>Kid Mode</b> &amp; <b>Raw JSON</b>.</li>
+    <li><b>Timetable Service Mode:</b> 24 booked Saturday services (P1 &harr; South Central swap), live status, Pause, 0.5&times;&ndash;4&times; speed, Restart/Stop, and <b>Station PA (A, ON)</b>.</li>
+    <li><b>Timetable Builder, Kid Mode &amp; Debrief:</b> 0&ndash;100 score; real-route cards, templates (<i>Default Day, Gentle Branch, Busy Express, Grand Crossover, Blank Slate</i>), <b>Kid Mode</b> &amp; <b>Raw JSON</b>.</li>
     <li><b>Departure board, 5 Missions</b> (incl. <i>Royal Mail Express</i>), <b>+ Royal Mail TPO</b>, Inglenook orders, cinema mode, PiP cab, spotter tripod &amp; cab HUD.</li>
   </ul>
 </td>

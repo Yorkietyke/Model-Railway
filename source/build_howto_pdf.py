@@ -234,10 +234,10 @@ BODY = """
 
   <h2 class="spaced">Timetable, Royal Mail &amp; Kid Mode</h2>
   <ul>
-    <li>Open <b>Timetable</b> &rarr; <b>Start Day</b> to run 24 booked services with <b>Station PA (A)</b> departure/arrival announcements.</li>
+    <li>Open <b>Timetable</b> &rarr; <b>Start Day</b> to run 24 booked services with <b>Station PA (A, ON)</b> departure/arrival announcements.</li>
     <li>Press <b>Y</b> for Manual; approve requests with <b>G</b> (or <b>Shift+G</b> for all). <b>B</b> shows the live diagram.</li>
     <li><b>Mission 5 (Royal Mail Express):</b> attach <b>+ Royal Mail TPO</b> and run <b>FWD 40&ndash;65%</b> past the Outer South pick-up &amp; net.</li>
-    <li><b>Editor</b> offers templates (<i>Default Day, Gentle Branch, Busy Express, Blank Slate</i>), <b>Kid Mode</b> &amp; <b>Raw JSON</b>. Click <b>Stop</b> for manual driving or <b>R</b> to reset to the default layout (<b>Default Day</b> restores 24 services).</li>
+    <li><b>Editor</b>: templates (<i>Default Day, Gentle Branch, Busy Express, Grand Crossover, Blank Slate</i>), <b>Kid Mode</b> &amp; <b>Raw JSON</b>. <b>Stop</b> = manual, <b>R</b> = default layout.</li>
   </ul>
 
 </td>

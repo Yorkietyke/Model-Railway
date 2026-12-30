@@ -1166,9 +1166,10 @@ HTML = f"""<!DOCTYPE html>
 
   <h1 class="sec-title">Engine Shed, Turntable &amp; Servicing</h1>
   <p>
-    The south-west depot features a full-diameter <strong>88-unit</strong> motorised
-    turntable bridge (comfortably fitting full-length Pacifics + tenders with gentle
-    pit-wall stops), an enlarged open-front two-bay brick Engine Shed, and an interactive
+    The south-west depot is reached via a smooth <code>60&deg;</code> sweeping curve
+    into a dead-straight radial lead onto the full-diameter <strong>88-unit</strong> motorised
+    turntable bridge (fitting full-length Pacifics + tenders with gentle
+    pit-wall stops), alongside an open-front two-bay brick Engine Shed and interactive
     <strong>Water Crane</strong> &amp; <strong>Coal Loader</strong> for steam servicing.
   </p>
 
@@ -1234,7 +1235,7 @@ HTML = f"""<!DOCTYPE html>
     <strong>Speed</strong>, <strong>Debrief</strong>, and <strong>Station PA</strong>
     (<code>A</code>, ON). Toggle <strong>MANUAL</strong> (<code>Y</code>) and grant
     routes with <code>G</code>; use <strong>Editor</strong> for templates (<em>Default Day,
-    Gentle Branch, Busy Express, Blank Slate</em>), <strong>Kid Mode</strong>, or
+    Gentle Branch, Busy Express, Grand Crossover, Blank Slate</em>), <strong>Kid Mode</strong>, or
     <strong>Raw JSON</strong>. Click <strong>Stop</strong> for manual driving (restores
     off-stage trains) or <code>R</code> (<strong>Rerail / Reset</strong>) for the default layout.
   </p>
