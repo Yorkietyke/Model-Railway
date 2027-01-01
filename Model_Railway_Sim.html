@@ -9,7 +9,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#1c1612" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iPhg54TNaptrWu591BdIRoF5BYHn0pHIJcIotsk6Jb8=' 'sha256-n67aeNu0RmUhY4Fy/4bVt6GqqOBbkzfDVPm2wao7Sgc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iPhg54TNaptrWu591BdIRoF5BYHn0pHIJcIotsk6Jb8=' 'sha256-7dLnmCOkQvPJNaBs855vkV6Kdeh3xdGG2CsKhj80Zn8='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
@@ -5488,7 +5488,45 @@ class TrainManager {
     train.speed = 0;
     train.throttle = 0;
     train.dir = 0;
-    this.placeConsist(train, train.initialPlacement.segId, train.initialPlacement.dist, train.initialPlacement.segDir);
+    if (train.initialPlacement.segId === 'sh_bay_1' && train.vehicles.length > 2 && this.network.segments.has('p3_plat')) {
+      this.placeConsist(train, 'p3_plat', 175, 1);
+    } else {
+      this.placeConsist(train, train.initialPlacement.segId, train.initialPlacement.dist, train.initialPlacement.segDir);
+    }
+  }
+
+  attachDuchessCoaches(minCoaches = 2) {
+    const duchess = this.trains.find(t => t.id === 'duchess');
+    if (!duchess) return false;
+    let coachCount = duchess.vehicles.filter(v => v.kind.startsWith('coach_')).length;
+    if (coachCount >= minCoaches) return false;
+
+    let added = 0;
+    for (let i = 0; i < this.looseConsists.length && coachCount < minCoaches; ) {
+      const lc = this.looseConsists[i];
+      const cIdx = lc.vehicles.findIndex(v => v.kind === 'coach_lms');
+      if (cIdx >= 0) {
+        const [coach] = lc.vehicles.splice(cIdx, 1);
+        duchess.vehicles.push(coach);
+        coachCount++;
+        added++;
+        if (lc.vehicles.length === 0) {
+          this.looseConsists.splice(i, 1);
+          continue;
+        }
+      } else {
+        i++;
+      }
+    }
+
+    while (coachCount < minCoaches) {
+      const num = coachCount + 1;
+      duchess.vehicles.push(createVehicle('coach_lms', `Coronation Scot ${num}`));
+      coachCount++;
+      added++;
+    }
+
+    return added > 0;
   }
 
   _nextLooseId() {
@@ -7330,6 +7368,9 @@ class TimetableManager {
         train.derailReason = '';
       }
       const seg = this.network.segments.get(origin.seg);
+      if (stock === 'duchess' && typeof this.trainMgr.attachDuchessCoaches === 'function') {
+        this.trainMgr.attachDuchessCoaches(2);
+      }
       this.trainMgr.placeConsist(train, origin.seg, seg.length * 0.55, 1);
       train.speed = 0;
       train.throttle = 0;
@@ -18032,6 +18073,7 @@ function startTimetableDay() {
     interlockBtn.classList.add('active');
   }
   syncTimetableControls();
+  syncControllerUI();
   refreshTimetablePanel();
   refreshSignallerPanel();
   showToast(`Timetable started: ${timetable.name} — ${timetable.services.length} services`);
@@ -18042,6 +18084,7 @@ function stopTimetableDay() {
   timetable.stop();
   for (const train of trainMgr.trains) router.finishRoute(train);
   syncTimetableControls();
+  syncControllerUI();
   refreshTimetablePanel();
   refreshSignallerPanel();
   showToast('Timetable stopped — manual driving restored');
@@ -18162,7 +18205,7 @@ const TT_STOCK_OPTIONS = [
   { id: 'class47', label: 'Class 47 (Diesel)', defaultType: 'passenger' },
   { id: 'deltic', label: 'Class 55 Deltic (Diesel)', defaultType: 'express' },
   { id: 'hst125', label: 'InterCity 125 (HST)', defaultType: 'express' },
-  { id: 'duchess', label: '6229 Duchess of Hamilton (Steam)', defaultType: 'express' }
+  { id: 'duchess', label: '6229 Duchess of Hamilton + 2 Coaches (Steam)', defaultType: 'express' }
 ];
 const TT_STATION_OPTIONS = [
   { id: 'oakworth_p1', label: 'Oakworth P1 (Outer)' },
@@ -18468,7 +18511,7 @@ const TT_KID_TRAINS = [
   { id: 'class47', emoji: '🚆', short: 'Class 47', defaultType: 'passenger' },
   { id: 'deltic', emoji: '🚆', short: 'Deltic Diesel', defaultType: 'express' },
   { id: 'hst125', emoji: '🚄', short: 'InterCity 125', defaultType: 'express' },
-  { id: 'duchess', emoji: '🚂', short: 'Duchess of Hamilton', defaultType: 'express' }
+  { id: 'duchess', emoji: '🚂', short: 'Duchess + 2 Coaches', defaultType: 'express' }
 ];
 const TT_KID_STATIONS = [
   { id: 'oakworth_p1', short: 'Oakworth P1' },

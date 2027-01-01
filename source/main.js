@@ -755,6 +755,7 @@ function startTimetableDay() {
     interlockBtn.classList.add('active');
   }
   syncTimetableControls();
+  syncControllerUI();
   refreshTimetablePanel();
   refreshSignallerPanel();
   showToast(`Timetable started: ${timetable.name} — ${timetable.services.length} services`);
@@ -765,6 +766,7 @@ function stopTimetableDay() {
   timetable.stop();
   for (const train of trainMgr.trains) router.finishRoute(train);
   syncTimetableControls();
+  syncControllerUI();
   refreshTimetablePanel();
   refreshSignallerPanel();
   showToast('Timetable stopped — manual driving restored');
@@ -885,7 +887,7 @@ const TT_STOCK_OPTIONS = [
   { id: 'class47', label: 'Class 47 (Diesel)', defaultType: 'passenger' },
   { id: 'deltic', label: 'Class 55 Deltic (Diesel)', defaultType: 'express' },
   { id: 'hst125', label: 'InterCity 125 (HST)', defaultType: 'express' },
-  { id: 'duchess', label: '6229 Duchess of Hamilton (Steam)', defaultType: 'express' }
+  { id: 'duchess', label: '6229 Duchess of Hamilton + 2 Coaches (Steam)', defaultType: 'express' }
 ];
 const TT_STATION_OPTIONS = [
   { id: 'oakworth_p1', label: 'Oakworth P1 (Outer)' },
@@ -1191,7 +1193,7 @@ const TT_KID_TRAINS = [
   { id: 'class47', emoji: '🚆', short: 'Class 47', defaultType: 'passenger' },
   { id: 'deltic', emoji: '🚆', short: 'Deltic Diesel', defaultType: 'express' },
   { id: 'hst125', emoji: '🚄', short: 'InterCity 125', defaultType: 'express' },
-  { id: 'duchess', emoji: '🚂', short: 'Duchess of Hamilton', defaultType: 'express' }
+  { id: 'duchess', emoji: '🚂', short: 'Duchess + 2 Coaches', defaultType: 'express' }
 ];
 const TT_KID_STATIONS = [
   { id: 'oakworth_p1', short: 'Oakworth P1' },

@@ -297,6 +297,9 @@ export class TimetableManager {
         train.derailReason = '';
       }
       const seg = this.network.segments.get(origin.seg);
+      if (stock === 'duchess' && typeof this.trainMgr.attachDuchessCoaches === 'function') {
+        this.trainMgr.attachDuchessCoaches(2);
+      }
       this.trainMgr.placeConsist(train, origin.seg, seg.length * 0.55, 1);
       train.speed = 0;
       train.throttle = 0;

@@ -439,7 +439,45 @@ export class TrainManager {
     train.speed = 0;
     train.throttle = 0;
     train.dir = 0;
-    this.placeConsist(train, train.initialPlacement.segId, train.initialPlacement.dist, train.initialPlacement.segDir);
+    if (train.initialPlacement.segId === 'sh_bay_1' && train.vehicles.length > 2 && this.network.segments.has('p3_plat')) {
+      this.placeConsist(train, 'p3_plat', 175, 1);
+    } else {
+      this.placeConsist(train, train.initialPlacement.segId, train.initialPlacement.dist, train.initialPlacement.segDir);
+    }
+  }
+
+  attachDuchessCoaches(minCoaches = 2) {
+    const duchess = this.trains.find(t => t.id === 'duchess');
+    if (!duchess) return false;
+    let coachCount = duchess.vehicles.filter(v => v.kind.startsWith('coach_')).length;
+    if (coachCount >= minCoaches) return false;
+
+    let added = 0;
+    for (let i = 0; i < this.looseConsists.length && coachCount < minCoaches; ) {
+      const lc = this.looseConsists[i];
+      const cIdx = lc.vehicles.findIndex(v => v.kind === 'coach_lms');
+      if (cIdx >= 0) {
+        const [coach] = lc.vehicles.splice(cIdx, 1);
+        duchess.vehicles.push(coach);
+        coachCount++;
+        added++;
+        if (lc.vehicles.length === 0) {
+          this.looseConsists.splice(i, 1);
+          continue;
+        }
+      } else {
+        i++;
+      }
+    }
+
+    while (coachCount < minCoaches) {
+      const num = coachCount + 1;
+      duchess.vehicles.push(createVehicle('coach_lms', `Coronation Scot ${num}`));
+      coachCount++;
+      added++;
+    }
+
+    return added > 0;
   }
 
   _nextLooseId() {
